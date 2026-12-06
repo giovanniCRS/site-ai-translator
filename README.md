@@ -1,7 +1,7 @@
 # 🌐 SiteTranslator
 
-**Client-side AI translator for static websites (`HTML`, `JS`, `PHP`) powered by the Groq API.**  
-Drag & drop your project folder or a `.zip` archive, keep your CSS and assets 100% intact, and download the localized website directly from your browser — **zero backend required**.
+**Client-side AI translator for static websites (HTML, JS, PHP) powered by Groq API.**
+Bring your own Groq API key: it stays in your browser and usage is billed to your own account. Drag & drop a folder or ZIP, keep CSS/assets intact, preview original vs translated, add a language switcher and hreflang, and download the multilingual site.
 
 🔗 **Live Demo:** [https://giovannicrs.github.io/site-ai-translator/](https://giovannicrs.github.io/site-ai-translator/)
 
