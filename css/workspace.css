@@ -50,10 +50,20 @@
   color: var(--ink);
 }
 
+.topbar-brand {
+  user-select: none;
+  cursor: default;
+}
+
 .topbar-brand .brand-mark {
   width: 30px;
   height: 30px;
   border-radius: 10px;
+}
+
+.topbar-brand .brand-mark svg {
+  width: 18px;
+  height: 18px;
 }
 
 .stepper {
@@ -391,4 +401,13 @@
 
 .bar-fill.complete {
   background: var(--ok);
+}
+
+.project-langs {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.project-langs[hidden] {
+  display: none;
 }

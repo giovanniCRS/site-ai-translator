@@ -132,6 +132,10 @@ els.startBtn.addEventListener('click', async () => {
     return;
   }
 
+  if (manifest?.switcher && outputConfig.outputMode === 'folders') {
+    logger.warn('Il progetto ha già il selettore lingue: con "Solo la cartella tradotta" la nuova lingua non lo avrà. Scegli "Progetto completo" se serve.');
+  }
+
   const options = { apiKey, model: settings.getModel(), ...language.getConfig(), ...outputConfig, manifest };
 
   control = createRunControl({

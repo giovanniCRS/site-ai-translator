@@ -71,15 +71,14 @@ export function initOutputPanel({ outputPanel }, { onModeChange }) {
 
     focusSiteUrl: () => siteUrlInput.focus(),
 
-    // Progetto già fatto con il selettore: riprende la sua posizione e l'indirizzo del sito
+    // Progetto già fatto con il selettore: riprende la sua posizione e l'indirizzo del sito.
+    // La scelta "Progetto completo / Solo la cartella" resta quella dell'utente.
     applyManifest(manifest) {
       if (manifest?.siteUrl) {
         siteUrlInput.value = manifest.siteUrl;
         checkSiteUrl();
       }
-      if (!manifest?.switcher) return;
-      setMode('full');
-      setPosition(manifest.switcher.position);
+      if (manifest?.switcher) setPosition(manifest.switcher.position);
     },
   };
 }

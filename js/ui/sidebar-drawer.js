@@ -71,6 +71,12 @@ export function initSidebarDrawer({ app, sidebar, menuBtn, sidebarClose, backdro
   return {
     isCollapsed,
 
+    // Riapre la sidebar (a destra della traduzione: serve per scegliere un'altra lingua)
+    expand() {
+      if (isMobile()) setDrawer(true);
+      else setCollapsed(false, { focus: false });
+    },
+
     // Chiude la sidebar (solo desktop) e risolve a fine animazione
     collapse() {
       if (isMobile() || isCollapsed()) return Promise.resolve();

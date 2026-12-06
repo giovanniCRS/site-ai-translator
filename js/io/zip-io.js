@@ -31,6 +31,11 @@ export class OutputArchive {
     this.zip.file(this.rootDir + relPath, data);
   }
 
+  // File alla radice dello ZIP, fuori dalla cartella della lingua (es. _translator/config.json)
+  addAtRoot(relPath, data) {
+    this.zip.file(relPath, data);
+  }
+
   generate() {
     return this.zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
   }

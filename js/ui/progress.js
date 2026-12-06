@@ -33,6 +33,11 @@ export function createProgress({ mainBar, mainLabel, mainPercent, subBar, subLab
       mainLabel.textContent = label;
       subLabel.textContent = sublabel || '';
     },
+    // Barre a zero, pronte per una nuova esecuzione
+    reset: (label = 'Pronto per iniziare') => {
+      mainBar.classList.remove('complete', 'paused', 'stopped');
+      update({ percent: 0, stage: null, label, subPercent: 0, subLabel: '' });
+    },
     complete: (label, sublabel) => {
       mainBar.classList.add('complete');
       update({ percent: 100, stage: 'done', label, subPercent: 100, subLabel: sublabel });
