@@ -5,7 +5,7 @@ import { normalizePrefix } from '../utils/url.js';
 import { nativeName, resolveLangCode } from '../config/languages.js';
 import { MANIFEST_PATH, createManifest, languageDirs, serializeManifest, withLanguage } from './manifest.js';
 import { loadProject } from './project-layout.js';
-import { SWITCHER_CONFIG_PATH, SWITCHER_JS_PATH, buildConfigJs, injectSwitcher, isPageFile, loadSwitcherSource, stripSwitcher } from './switcher.js';
+import { SWITCHER_CONFIG_PATH, SWITCHER_JS_PATH, buildConfigJs, injectSwitcher, isPageFile, loadSwitcherSource, normalizeSwitcherSettings, stripSwitcher } from './switcher.js';
 import { injectHreflang, stripHreflang } from './hreflang.js';
 import { translateCode } from './code-translator.js';
 import { translateHtml } from './html-translator.js';
@@ -28,7 +28,7 @@ const TRANSLATION_START = 15;
  *
  * @param {object} params
  * @param {Array}  params.selectedFiles   file selezionati ({ file, relPath })
- * @param {object} params.options         { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang?, manifest?, outputMode?: 'folders'|'full', switcherPosition?, siteUrl? (indirizzo online del sito: abilita i tag hreflang) }
+ * @param {object} params.options         { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang?, manifest?, outputMode?: 'folders'|'full', switcher? ({ desktop, mobile, adapt }: angolo del bottone per computer e telefono, adattamento allo stile), siteUrl? (indirizzo online del sito: abilita i tag hreflang) }
  * @param {object} params.client          client Groq
  * @param {object} params.logger          logger (info/dim/warn/error/success/node)
  * @param {object} params.progress        progresso ({ update })
@@ -40,7 +40,8 @@ const TRANSLATION_START = 15;
  *                per provarlo nell'anteprima "Sito intero"; altrimenti null
  */
 export async function runTranslation({ selectedFiles, options, client: rawClient, logger, progress, control = null }) {
-  const { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang, manifest: existingManifest, outputMode = 'folders', switcherPosition = 'auto', siteUrl = '' } = options;
+  const { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang, manifest: existingManifest, outputMode = 'folders', siteUrl = '' } = options;
+  const switcherSettings = normalizeSwitcherSettings(options.switcher);
 
   // Ogni chiamata API passa dal checkpoint (pausa) e porta il segnale di annullamento
   const client = control
@@ -104,7 +105,7 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
     }
     manifest = withLanguage(base, { code, name: nativeName(code, targetLang), prefix: normalizedPrefix });
     if (full) {
-      manifest = { ...manifest, switcher: { position: switcherPosition } };
+      manifest = { ...manifest, switcher: switcherSettings };
       if (siteUrl) manifest = { ...manifest, siteUrl };
       else delete manifest.siteUrl; // senza indirizzo non si scrivono hreflang e non si ricorda quello vecchio
     }
@@ -277,7 +278,7 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
       }
     }
 
-    const configJs = buildConfigJs(manifest, switcherPosition);
+    const configJs = buildConfigJs(manifest, switcherSettings);
     archive.addAtRoot(SWITCHER_JS_PATH, switcherSource);
     archive.addAtRoot(SWITCHER_CONFIG_PATH, configJs);
     siteAdd(SWITCHER_JS_PATH, switcherSource);

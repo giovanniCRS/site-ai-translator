@@ -281,7 +281,7 @@
   font-size: 11.5px;
 }
 
-/* Scelta della posizione: una "finestra" con i quattro angoli cliccabili */
+/* Scelta della posizione: due "finestre" (computer e telefono) con i quattro angoli cliccabili */
 .pos-picker {
   display: flex;
   flex-direction: column;
@@ -303,13 +303,39 @@
   color: var(--ink-2);
 }
 
+.pos-devices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: var(--s-3);
+  align-items: end;
+}
+
+.pos-device {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.pos-caption {
+  font-size: 11.5px;
+  text-align: center;
+  color: var(--ink-3);
+}
+
 .pos-mock {
   position: relative;
-  height: 96px;
+  height: 92px;
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
   overflow: hidden;
+}
+
+.pos-mock.mobile {
+  height: 124px;
+  border-width: 2px;
+  border-radius: 14px;
 }
 
 .pos-lines {
@@ -322,10 +348,14 @@
   pointer-events: none;
 }
 
+.pos-mock.mobile .pos-lines {
+  inset: 38px 14px 30px;
+}
+
 .pos-corner {
   position: absolute;
   display: block;
-  padding: 7px;
+  padding: 6px;
   cursor: pointer;
 }
 
@@ -352,6 +382,9 @@
   transition: background var(--t-fast), border-color var(--t-fast);
 }
 
+.pos-mock.mobile .pos-corner { padding: 4px; }
+.pos-mock.mobile .pos-pill { width: 24px; height: 12px; }
+
 .pos-corner:hover .pos-pill {
   border-color: var(--accent);
 }
@@ -364,11 +397,4 @@
 .pos-corner input:focus-visible + .pos-pill {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-/* Automatica: indica i due angoli che userà (alto a destra su PC, basso a destra su telefono) */
-.pos-picker[data-value='auto'] .pos-corner.tr .pos-pill,
-.pos-picker[data-value='auto'] .pos-corner.br .pos-pill {
-  border: 1px dashed var(--accent);
-  background: var(--accent-soft);
 }

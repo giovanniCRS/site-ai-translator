@@ -21,12 +21,29 @@ export async function loadSwitcherSource() {
 
 export const isPageFile = (ext) => PAGE_EXTS.has(ext);
 
+export const SWITCHER_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+const DEFAULT_POSITIONS = { desktop: 'top-right', mobile: 'bottom-right' };
+
+// Impostazioni del bottone: un angolo per i computer, uno per i telefoni, e se adattarsi allo stile del sito.
+// Accetta anche il vecchio formato { position: 'auto' | angolo } dei progetti già esportati.
+export function normalizeSwitcherSettings(raw) {
+  const valid = (v) => SWITCHER_POSITIONS.includes(v);
+  const legacy = valid(raw?.position) ? raw.position : null;
+  return {
+    desktop: valid(raw?.desktop) ? raw.desktop : legacy ?? DEFAULT_POSITIONS.desktop,
+    mobile: valid(raw?.mobile) ? raw.mobile : legacy ?? DEFAULT_POSITIONS.mobile,
+    adapt: raw?.adapt !== false,
+  };
+}
+
 // Configurazione letta dal selettore. Un file .js (non .json) si carica anche da file://
-export function buildConfigJs(manifest, position) {
+export function buildConfigJs(manifest, settings) {
+  const { desktop, mobile, adapt } = normalizeSwitcherSettings(settings);
   const config = {
     sourceLanguage: manifest.sourceLanguage,
     languages: manifest.languages,
-    position,
+    positions: { desktop, mobile },
+    adapt,
   };
   const json = JSON.stringify(config, null, 2).replace(/</g, '\\u003c');
   return `/* Generato da SiteTranslator: elenco lingue per il selettore. */\nwindow.__ST_CONFIG__ = ${json};\n`;

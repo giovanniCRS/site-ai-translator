@@ -107,6 +107,20 @@ export function createPreviewPanel(els, { logger }) {
   }
 
   const layout = () => allPanes.forEach(layoutPane);
+
+  // Chrome a volte non ridisegna un iframe che torna visibile (resta bianco finché qualcosa non forza il ridisegno,
+  // per esempio il cambio tema). Un ciclo display:none -> normale sull'iframe lo sblocca, senza ricaricare la pagina.
+  function kickPaint(pane) {
+    if (pane.stage.clientWidth === 0) return; // pannello nascosto: non serve
+    const frame = pane.frame;
+    frame.style.display = 'none';
+    void frame.offsetHeight;
+    frame.style.display = '';
+  }
+
+  allPanes.forEach((pane) => {
+    pane.frame.addEventListener('load', () => requestAnimationFrame(() => kickPaint(pane)));
+  });
   const observer = new ResizeObserver(layout);
   allPanes.forEach((pane) => observer.observe(pane.stage));
 
@@ -168,7 +182,10 @@ export function createPreviewPanel(els, { logger }) {
 
     syncModeButtons();
     syncPages();
-    requestAnimationFrame(layout);
+    requestAnimationFrame(() => {
+      layout();
+      requestAnimationFrame(() => activePanes().forEach(kickPaint));
+    });
     renderActive();
   }
 

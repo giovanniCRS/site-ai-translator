@@ -30,7 +30,9 @@ export const STORAGE_KEYS = {
   model: 'st_groq_model',
   theme: 'st_theme',
   outputMode: 'st_output_mode',
-  switcherPosition: 'st_switcher_pos',
+  switcherPosDesktop: 'st_switcher_pos_desktop',
+  switcherPosMobile: 'st_switcher_pos_mobile',
+  switcherAdapt: 'st_switcher_adapt',
   previewMode: 'st_preview_mode',
   previewSync: 'st_preview_sync',
 };

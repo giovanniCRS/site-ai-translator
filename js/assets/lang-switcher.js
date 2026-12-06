@@ -3,6 +3,8 @@
  * File generato dall'app: viene sovrascritto a ogni esportazione, non modificarlo a mano.
  * Legge l'elenco lingue da config.js (window.__ST_CONFIG__) e porta alla stessa pagina nell'altra lingua.
  * Non usa fetch: funziona anche aprendo le pagine da file:// e in qualsiasi sottocartella dell'hosting.
+ * Posizione: un angolo per i computer e uno per i telefoni (config.positions).
+ * Stile: legge colori, font e raggi della pagina e si veste come il sito (config.adapt, attivo di default).
  */
 (function () {
   'use strict';
@@ -71,22 +73,22 @@
 
   var css = [
     ':host{all:initial}',
-    '.wrap{position:fixed;z-index:2147483000;display:flex;gap:6px;font:14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;',
+    '.wrap{position:fixed;z-index:2147483000;display:flex;gap:6px;font:14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--r-trigger:999px;--r-panel:14px;--r-option:9px;--shadow:rgba(0,0,0,.28);',
     '--bg:#fff;--fg:#1d1b2e;--line:rgba(30,20,60,.16);--hover:#f1eefc;--acc:#6f5ed3}',
     '@media (prefers-color-scheme:dark){.wrap{--bg:#25222f;--fg:#ece9fa;--line:rgba(255,255,255,.18);--hover:#332e46;--acc:#a99bef}}',
     '.top-right{top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));flex-direction:column;align-items:flex-end}',
     '.top-left{top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));flex-direction:column;align-items:flex-start}',
     '.bottom-right{bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));flex-direction:column-reverse;align-items:flex-end}',
     '.bottom-left{bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));flex-direction:column-reverse;align-items:flex-start}',
-    '.trigger{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);',
-    'background:var(--bg);color:var(--fg);font:inherit;font-weight:600;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.2)}',
+    '.trigger{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--r-trigger);border:1px solid var(--line);',
+    'background:var(--bg);color:var(--fg);font:inherit;font-weight:600;cursor:pointer;box-shadow:0 4px 18px var(--shadow)}',
     '.trigger:hover{background:var(--hover)}',
     '.trigger:focus-visible,.opt:focus-visible{outline:2px solid var(--acc);outline-offset:2px}',
     '.chev{transition:transform .15s}.open .chev{transform:rotate(180deg)}',
-    '.list{margin:0;padding:6px;list-style:none;min-width:190px;max-height:min(60vh,360px);overflow:auto;border-radius:14px;',
-    'border:1px solid var(--line);background:var(--bg);box-shadow:0 10px 32px rgba(0,0,0,.28)}',
+    '.list{margin:0;padding:6px;list-style:none;min-width:190px;max-height:min(60vh,360px);overflow:auto;border-radius:var(--r-panel);',
+    'border:1px solid var(--line);background:var(--bg);box-shadow:0 10px 32px var(--shadow)}',
     '.list[hidden]{display:none}',
-    '.opt{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 10px;border-radius:9px;color:var(--fg);text-decoration:none}',
+    '.opt{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 10px;border-radius:var(--r-option);color:var(--fg);text-decoration:none}',
     '.opt:hover{background:var(--hover)}',
     '.opt[aria-selected=true]{color:var(--acc);font-weight:700}',
     '.code{font-size:12px;opacity:.65;text-transform:uppercase}'
@@ -149,16 +151,198 @@
   shadow.appendChild(style);
   shadow.appendChild(wrap);
 
-  // ---------- Posizione: fissa, oppure "auto" (alto a destra su schermi larghi, basso a destra su telefono) ----------
+  // ---------- Posizione: un angolo per i computer, uno per i telefoni ----------
+  var CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
   var narrow = window.matchMedia ? window.matchMedia('(max-width: 640px)') : { matches: false };
 
+  function cornerFor(device) {
+    var chosen = cfg.positions && cfg.positions[device];
+    if (CORNERS.indexOf(chosen) === -1) chosen = CORNERS.indexOf(cfg.position) !== -1 ? cfg.position : null; // vecchie configurazioni
+    return chosen || (device === 'mobile' ? 'bottom-right' : 'top-right');
+  }
+
   function applyPosition() {
-    var pos = cfg.position || 'auto';
-    if (pos === 'auto') pos = narrow.matches ? 'bottom-right' : 'top-right';
-    wrap.className = 'wrap ' + pos + (list.hidden ? '' : ' open');
+    wrap.className = 'wrap ' + cornerFor(narrow.matches ? 'mobile' : 'desktop') + (list.hidden ? '' : ' open');
   }
 
   if (narrow.addEventListener) narrow.addEventListener('change', applyPosition);
+
+  // ---------- Stile: si veste come il sito ----------
+  // Legge dalla pagina (stili calcolati e variabili CSS) colori, font e angoli, e li applica al bottone.
+  // Si ripete quando il sito cambia tema (classe o attributi su <html>/<body>) o finisce di caricare.
+  var canvas = null;
+  try {
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    canvas = cv.getContext('2d', { willReadFrequently: true });
+  } catch (e) { canvas = null; }
+
+  // Qualsiasi colore CSS (rgb, hex, oklch, color-mix...) -> { r, g, b, a } in sRGB, oppure null
+  function parseColor(value) {
+    if (!value || !canvas) return null;
+    value = String(value).trim();
+    if (!value || /^(inherit|initial|unset|currentcolor|transparent)$/i.test(value)) return value.toLowerCase() === 'transparent' ? { r: 0, g: 0, b: 0, a: 0 } : null;
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = '#010203';
+    canvas.fillStyle = value;
+    var probe = canvas.fillStyle;
+    canvas.fillStyle = '#040506';
+    canvas.fillStyle = value;
+    if (probe !== canvas.fillStyle) return null; // valore non riconosciuto
+    canvas.fillRect(0, 0, 1, 1);
+    var d = canvas.getImageData(0, 0, 1, 1).data;
+    return { r: d[0], g: d[1], b: d[2], a: d[3] / 255 };
+  }
+
+  function lin(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function luminance(c) { return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b); }
+  function contrast(a, b) {
+    var la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function mix(a, b, t) { return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: 1 }; }
+  function over(c, bg) { return c.a >= 1 ? c : mix(bg, c, c.a); }
+  function rgba(c, alpha) { return 'rgba(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ',' + (alpha === undefined ? 1 : alpha) + ')'; }
+  function saturation(c) {
+    var mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
+    return mx === 0 ? 0 : (mx - mn) / mx;
+  }
+
+  var WHITE = { r: 255, g: 255, b: 255, a: 1 };
+  var BLACK = { r: 0, g: 0, b: 0, a: 1 };
+
+  function ownElement(el) { return holder.contains(el) || (el.closest && el.closest('[data-st-switcher]')); }
+  function visible(el) { return el.offsetWidth > 0 && el.offsetHeight > 0; }
+
+  // Sfondo reale della pagina: body, poi html; se non c'è, lo si deduce dal colore del testo
+  function pageBackground(textColor) {
+    var els = [document.body, document.documentElement];
+    for (var i = 0; i < els.length; i++) {
+      var c = els[i] && parseColor(getComputedStyle(els[i]).backgroundColor);
+      if (c && c.a > 0.6) return over(c, WHITE);
+    }
+    return luminance(textColor) > 0.5 ? { r: 18, g: 18, b: 22, a: 1 } : WHITE;
+  }
+
+  // Colore di marca: prima le variabili CSS tipiche (--primary, --accent...), poi i pulsanti veri della pagina, poi i link
+  var BRAND_VARS = ['--primary', '--primary-color', '--color-primary', '--brand', '--brand-color', '--color-brand', '--accent', '--accent-color',
+    '--color-accent', '--main-color', '--theme-color', '--bs-primary', '--wp--preset--color--primary', '--wp--preset--color--accent', '--link-color'];
+  var BUTTON_SELECTORS = ['.btn-primary', '.button-primary', '.btn', '.button', 'a.cta', '.cta', '[class*="btn"]', '[class*="button"]',
+    'button[type="submit"]', 'input[type="submit"]', 'button'];
+
+  function readBrand(bg) {
+    var roots = [document.documentElement, document.body];
+    for (var r = 0; r < roots.length; r++) {
+      var cs = getComputedStyle(roots[r]);
+      for (var i = 0; i < BRAND_VARS.length; i++) {
+        var c = parseColor(cs.getPropertyValue(BRAND_VARS[i]));
+        if (c && c.a > 0.6 && saturation(c) > 0.2 && contrast(c, bg) > 1.5) return c;
+      }
+    }
+    return null;
+  }
+
+  // Primo pulsante "vero" della pagina: ne prende colore di fondo e angoli
+  function readButton(bg) {
+    var fallback = null;
+    for (var s = 0; s < BUTTON_SELECTORS.length; s++) {
+      var found = document.querySelectorAll(BUTTON_SELECTORS[s]);
+      for (var i = 0; i < found.length && i < 25; i++) {
+        var el = found[i];
+        if (ownElement(el) || !visible(el)) continue;
+        var cs = getComputedStyle(el);
+        var fill = parseColor(cs.backgroundColor);
+        var radius = parseFloat(cs.borderTopLeftRadius);
+        var pill = /%/.test(cs.borderTopLeftRadius) || radius >= el.offsetHeight / 2 - 1 && radius > 8;
+        var info = { radius: isNaN(radius) ? null : (pill ? 999 : radius), fill: null };
+        if (fill && fill.a > 0.6 && contrast(over(fill, bg), bg) > 1.3) info.fill = over(fill, bg);
+        if (info.fill && saturation(info.fill) > 0.2) return info;
+        if (!fallback && (info.fill || info.radius !== null)) fallback = info;
+      }
+    }
+    return fallback;
+  }
+
+  function readLink(bg) {
+    var links = document.querySelectorAll('main a, article a, p a, a');
+    for (var i = 0; i < links.length && i < 40; i++) {
+      if (ownElement(links[i]) || !visible(links[i])) continue;
+      var c = parseColor(getComputedStyle(links[i]).color);
+      if (c && c.a > 0.6 && saturation(c) > 0.2 && contrast(c, bg) > 2) return c;
+    }
+    return null;
+  }
+
+  function sampleStyle() {
+    var body = document.body;
+    var bodyStyle = getComputedStyle(body);
+    var fg = parseColor(bodyStyle.color) || BLACK;
+    var bg = pageBackground(fg);
+    if (contrast(fg, bg) < 4.5) fg = luminance(bg) > 0.4 ? BLACK : WHITE;
+    var dark = luminance(bg) < 0.25;
+
+    var button = readButton(bg);
+    var brand = readBrand(bg) || (button && button.fill && saturation(button.fill) > 0.2 ? button.fill : null) || readLink(bg);
+    var accent = brand || fg;
+
+    var surface = dark ? mix(bg, WHITE, 0.08) : (luminance(bg) > 0.9 ? WHITE : mix(bg, WHITE, 0.55));
+    if (contrast(accent, surface) < 3) accent = fg; // illeggibile sullo sfondo del menu: si usa il colore del testo
+
+    var radius = button && button.radius !== null ? button.radius : null;
+    var trigger = radius === null ? 999 : radius;
+    var panel = radius === null ? 14 : (radius <= 3 ? radius : Math.min(radius, 18));
+    var option = panel <= 3 ? panel : Math.max(4, panel - 6);
+
+    var size = parseFloat(bodyStyle.fontSize);
+    if (isNaN(size)) size = 14;
+
+    return {
+      '--bg': rgba(surface),
+      '--fg': rgba(fg),
+      '--line': rgba(mix(surface, fg, dark ? 0.3 : 0.22)),
+      '--hover': rgba(mix(surface, fg, 0.08)),
+      '--acc': rgba(accent),
+      '--shadow': dark ? 'rgba(0,0,0,.55)' : 'rgba(20,20,40,.18)',
+      '--r-trigger': trigger + 'px',
+      '--r-panel': panel + 'px',
+      '--r-option': option + 'px',
+      'font-family': bodyStyle.fontFamily,
+      'font-size': Math.min(16, Math.max(13, size)) + 'px'
+    };
+  }
+
+  var adaptTimer = null;
+  function adaptStyle() {
+    if (cfg.adapt === false || !document.body) return;
+    try {
+      var values = sampleStyle();
+      for (var key in values) {
+        if (Object.prototype.hasOwnProperty.call(values, key)) wrap.style.setProperty(key, values[key]);
+      }
+    } catch (e) { if (window.console) console.warn('SiteTranslator: stile del sito non letto, uso quello neutro.', e); }
+  }
+
+  function scheduleAdapt() {
+    clearTimeout(adaptTimer);
+    adaptTimer = setTimeout(adaptStyle, 120);
+  }
+
+  function watchSiteStyle() {
+    if (cfg.adapt === false) return;
+    adaptStyle();
+    window.addEventListener('load', scheduleAdapt);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleAdapt);
+    if (window.MutationObserver) {
+      var observer = new MutationObserver(scheduleAdapt);
+      var watch = { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-bs-theme', 'data-mode', 'data-color-scheme'] };
+      observer.observe(document.documentElement, watch);
+      observer.observe(document.body, watch);
+    }
+    if (window.matchMedia) {
+      var scheme = window.matchMedia('(prefers-color-scheme: dark)');
+      if (scheme.addEventListener) scheme.addEventListener('change', scheduleAdapt);
+    }
+  }
 
   // ---------- Apertura, chiusura e tastiera ----------
   function setOpen(open, focusSelected) {
@@ -193,6 +377,7 @@
   function mount() {
     document.body.appendChild(holder);
     applyPosition();
+    watchSiteStyle();
   }
 
   if (document.body) mount();
