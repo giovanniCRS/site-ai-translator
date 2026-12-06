@@ -29,6 +29,10 @@ export const STORAGE_KEYS = {
   apiKey: 'st_groq_key',
   model: 'st_groq_model',
   theme: 'st_theme',
+  outputMode: 'st_output_mode',
+  switcherPosition: 'st_switcher_pos',
+  previewMode: 'st_preview_mode',
+  previewSync: 'st_preview_sync',
 };
 
 // Sotto questa larghezza la sidebar diventa un drawer (deve coincidere con css/responsive.css)

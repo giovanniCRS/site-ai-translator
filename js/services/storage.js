@@ -25,4 +25,12 @@ export const storage = {
   getRawModel: () => read(STORAGE_KEYS.model, null),
   getTheme: () => read(STORAGE_KEYS.theme, null),
   setTheme: (value) => write(STORAGE_KEYS.theme, value),
+  getOutputMode: () => read(STORAGE_KEYS.outputMode, null),
+  setOutputMode: (value) => write(STORAGE_KEYS.outputMode, value),
+  getSwitcherPosition: () => read(STORAGE_KEYS.switcherPosition, null),
+  setSwitcherPosition: (value) => write(STORAGE_KEYS.switcherPosition, value),
+  getPreviewMode: () => read(STORAGE_KEYS.previewMode, null),
+  setPreviewMode: (value) => write(STORAGE_KEYS.previewMode, value),
+  getPreviewSync: () => read(STORAGE_KEYS.previewSync, null) !== 'off',
+  setPreviewSync: (on) => write(STORAGE_KEYS.previewSync, on ? 'on' : 'off'),
 };

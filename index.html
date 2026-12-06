@@ -40,13 +40,7 @@
      <div class="sidebar-inner">
       <div class="sidebar-head">
         <div class="brand">
-          <div class="brand-mark">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9.5"/>
-              <path d="M2.5 12h19"/>
-              <path d="M12 2.5a14 14 0 0 1 3.8 9.5A14 14 0 0 1 12 21.5 14 14 0 0 1 8.2 12 14 14 0 0 1 12 2.5Z"/>
-            </svg>
-          </div>
+          <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9M7.5 4v2"/><path d="M5 6c.6 3.2 2.6 5.6 5.5 7M10.5 6c-.7 3.4-3 6.1-6.5 7.6"/><path d="m13.5 20 3.8-9 3.7 9M14.9 17h4.8"/></svg></div>
           <div>
             <div class="brand-title">SiteTranslator</div>
             <div class="brand-sub">100% locale nel browser</div>
@@ -80,6 +74,18 @@
         <h2 class="panel-title" id="langTitle">Lingua del sito</h2>
 
         <div class="field">
+          <label for="sourceLang">Lingua originale del sito</label>
+          <select id="sourceLang">
+            <option value="it|Italiano" selected>Italiano (IT)</option>
+            <option value="en|English">Inglese (EN)</option>
+            <option value="fr|Français">Francese (FR)</option>
+            <option value="es|Español">Spagnolo (ES)</option>
+            <option value="de|Deutsch">Tedesco (DE)</option>
+            <option value="pt|Português">Portoghese (PT)</option>
+          </select>
+        </div>
+
+        <div class="field">
           <label for="langPreset">Lingua di destinazione</label>
           <select id="langPreset">
             <option value="English|/en/" selected>Inglese (EN)</option>
@@ -102,10 +108,57 @@
         </div>
 
         <label class="check-row" for="wrapInPrefix">
-          <input type="checkbox" id="wrapInPrefix" />
-          <span>Metti i file nella cartella del prefisso nello ZIP (es. <code>en/</code>)</span>
+          <input type="checkbox" id="wrapInPrefix" checked />
+          <span>Una cartella per lingua nello ZIP (es. <code>en/</code>). Serve per aggiungere altre lingue in seguito.</span>
         </label>
+
+        <p class="field-note" id="langNote" hidden></p>
       </section>
+
+      <section class="panel" id="outputPanel" aria-labelledby="outTitle">
+        <h2 class="panel-title" id="outTitle">Cosa scaricare</h2>
+
+        <div class="choice-list" role="radiogroup" aria-labelledby="outTitle">
+          <label class="choice">
+            <input type="radio" name="outputMode" value="full" checked />
+            <span>
+              <strong>Progetto completo</strong>
+              <small>Sito originale, una cartella per lingua e il bottone per cambiare lingua. Estrai tutto sull'hosting o in locale.</small>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="outputMode" value="folders" />
+            <span>
+              <strong>Solo la cartella tradotta</strong>
+              <small>Solo la nuova lingua (es. <code>en/</code>) e l'elenco lingue. Il sito originale non viene toccato.</small>
+            </span>
+          </label>
+        </div>
+
+        <fieldset class="pos-picker" id="positionPicker" data-value="auto">
+          <legend>Posizione del bottone lingua</legend>
+
+          <div class="pos-mock">
+            <label class="pos-corner tl" title="In alto a sinistra"><input type="radio" name="switcherPos" value="top-left" aria-label="In alto a sinistra" /><span class="pos-pill"></span></label>
+            <label class="pos-corner tr" title="In alto a destra"><input type="radio" name="switcherPos" value="top-right" aria-label="In alto a destra" /><span class="pos-pill"></span></label>
+            <label class="pos-corner bl" title="In basso a sinistra"><input type="radio" name="switcherPos" value="bottom-left" aria-label="In basso a sinistra" /><span class="pos-pill"></span></label>
+            <label class="pos-corner br" title="In basso a destra"><input type="radio" name="switcherPos" value="bottom-right" aria-label="In basso a destra" /><span class="pos-pill"></span></label>
+            <span class="pos-lines" aria-hidden="true"></span>
+          </div>
+
+          <label class="check-row" for="posAuto">
+            <input type="radio" name="switcherPos" id="posAuto" value="auto" checked />
+            <span>Automatica: in alto a destra su computer, in basso a destra su telefono (così non copre il menu).</span>
+          </label>
+        </fieldset>
+
+        <div class="field" id="siteUrlField">
+          <label for="siteUrl">Indirizzo del sito online <span class="optional">(facoltativo)</span></label>
+          <input id="siteUrl" class="mono" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.miosito.it" aria-describedby="siteUrlNote" />
+          <p class="field-note" id="siteUrlNote">Serve per i tag <code>hreflang</code>: dicono a Google quale pagina è la versione di quale lingua. Lascialo vuoto se il sito non è ancora online.</p>
+        </div>
+      </section>
+
 
 
       <p class="sidebar-foot">Nessun file lascia il tuo browser: a Groq arrivano solo le stringhe di testo estratte.</p>
@@ -123,12 +176,7 @@
           </button>
 
           <div class="topbar-brand">
-            <div class="brand-mark">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/>
-                <path d="M12 2.5a14 14 0 0 1 3.8 9.5A14 14 0 0 1 12 21.5 14 14 0 0 1 8.2 12 14 14 0 0 1 12 2.5Z"/>
-              </svg>
-            </div>
+            <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9M7.5 4v2"/><path d="M5 6c.6 3.2 2.6 5.6 5.5 7M10.5 6c-.7 3.4-3 6.1-6.5 7.6"/><path d="m13.5 20 3.8-9 3.7 9M14.9 17h4.8"/></svg></div>
             <span>SiteTranslator</span>
           </div>
           </div>
@@ -175,6 +223,7 @@
             <div class="project-summary" id="projectSummary" hidden>
               <div class="project-name" id="projectName"></div>
               <div class="project-chips" id="projectChips"></div>
+              <p class="project-langs" id="projectLangs" hidden></p>
             </div>
 
             <div class="picker-row">
@@ -213,6 +262,11 @@
                 </svg>
                 <span>Scarica sito tradotto (.zip)</span>
               </a>
+
+              <button type="button" class="btn-run btn-add-lang" id="addLangBtn" hidden title="Traduci lo stesso sito in un'altra lingua, senza ricaricare niente">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Aggiungi un'altra lingua</span>
+              </button>
             </div>
 
             <div class="bars-stack">
@@ -252,6 +306,11 @@
             </div>
 
             <div class="preview-tools">
+              <div class="segmented mode-segmented" id="previewModeGroup" role="group" aria-label="Modalità anteprima" hidden>
+                <button type="button" data-preview-mode="compare" aria-pressed="true" title="Originale e tradotto affiancati, per confrontarli">Confronto</button>
+                <button type="button" data-preview-mode="site" aria-pressed="false" title="Il progetto completo, con il selettore lingue funzionante">Sito intero</button>
+              </div>
+
               <div class="segmented icon-segmented" role="group" aria-label="Dimensione schermo">
                 <button type="button" data-device="desktop" aria-pressed="true" aria-label="Desktop" title="Desktop (1280px)">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/></svg>
@@ -264,6 +323,10 @@
                 </button>
               </div>
 
+              <button type="button" class="icon-btn" id="previewSyncBtn" aria-pressed="true" aria-label="Scorrimento sincronizzato" title="Scorrimento sincronizzato: i due siti scorrono insieme">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/></svg>
+              </button>
+
               <button type="button" class="icon-btn" id="previewResetBtn" aria-label="Azzera cookie e dati del sito" title="Azzera cookie e dati del sito (rivedi banner cookie, verifica età…)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
               </button>
@@ -275,7 +338,7 @@
             </div>
           </header>
 
-          <div class="preview-panes" id="previewPanes">
+          <div class="preview-panes" id="previewPanes" data-mode="compare">
             <section class="preview-pane" data-pane="original" aria-label="Sito originale">
               <div class="pane-head"><span class="pane-dot"></span><span class="pane-title">Originale</span></div>
               <div class="preview-stage">
@@ -296,6 +359,20 @@
                 <div class="preview-scaler">
                   <div class="preview-viewport">
                     <iframe class="preview-frame" title="Anteprima del sito tradotto"
+                      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+                      referrerpolicy="no-referrer"></iframe>
+                  </div>
+                </div>
+                <div class="preview-status" role="status" hidden></div>
+              </div>
+            </section>
+
+            <section class="preview-pane" data-pane="full" aria-label="Sito intero con selettore lingue">
+              <div class="pane-head"><span class="pane-dot translated"></span><span class="pane-title">Sito intero</span><span class="pane-hint">come sarà online: prova il selettore delle lingue</span></div>
+              <div class="preview-stage">
+                <div class="preview-scaler">
+                  <div class="preview-viewport">
+                    <iframe class="preview-frame" title="Anteprima del sito intero"
                       sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
                       referrerpolicy="no-referrer"></iframe>
                   </div>

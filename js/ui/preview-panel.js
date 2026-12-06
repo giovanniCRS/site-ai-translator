@@ -1,5 +1,6 @@
 import { PREVIEW_MESSAGE_SOURCE } from '../core/preview-bridge.js';
 import { createPreviewStorage } from '../core/preview-storage.js';
+import { storage as settingsStorage } from '../services/storage.js';
 import { createDropdown } from './dropdown.js';
 
 const DEVICE_WIDTHS = { desktop: 1280, tablet: 820, mobile: 390 };
@@ -7,15 +8,17 @@ const STAGE_PADDING = 12;
 const SMALL_SCREEN_PX = 700;
 
 /**
- * Card "Anteprima": mostra il sito originale e quello tradotto uno accanto all'altro.
+ * Card "Anteprima" con due modalità:
+ *  - Confronto: il sito originale e quello tradotto uno accanto all'altro, sempre sulla stessa pagina;
+ *  - Sito intero: il progetto completo come finisce nello ZIP (originale + cartelle lingua + selettore),
+ *    in un solo pannello dove il selettore delle lingue funziona e si naviga tra le lingue.
  * Ogni pannello ha il proprio iframe in sandbox e la propria memoria (cookie, localStorage),
- * quindi le scelte fatte in un sito (cookie, lingua, età) non influenzano l'altro.
- * Il selettore pagina e i link interni portano entrambi i pannelli sulla stessa pagina.
+ * quindi le scelte fatte in un sito (cookie, lingua, età) non influenzano gli altri.
  */
 export function createPreviewPanel(els, { logger }) {
   const {
     previewCard, previewPanes, previewPageTrigger, previewPageText, previewPageList,
-    previewExpandBtn, previewResetBtn, deviceButtons,
+    previewExpandBtn, previewResetBtn, previewSyncBtn, deviceButtons, previewModeGroup, previewModeButtons,
   } = els;
 
   function createPane(key) {
@@ -34,13 +37,18 @@ export function createPreviewPanel(els, { logger }) {
     };
   }
 
-  const panes = { original: createPane('original'), translated: createPane('translated') };
+  const panes = { original: createPane('original'), translated: createPane('translated'), full: createPane('full') };
   const allPanes = Object.values(panes);
 
+  // Progetto completo ({ source, dirs }), disponibile dopo una traduzione in modalità "Progetto completo"
+  let site = null;
+
   const state = {
+    mode: 'compare', // 'compare' | 'site'
     path: null,
     device: window.innerWidth < SMALL_SCREEN_PX ? 'mobile' : 'tablet',
     expanded: false,
+    sync: settingsStorage.getPreviewSync(), // scorrimento sincronizzato nel Confronto
   };
 
   const pageDropdown = createDropdown({
@@ -63,8 +71,19 @@ export function createPreviewPanel(els, { logger }) {
     allPanes.forEach((pane) => { pane.scaler.dataset.device = state.device; });
   }
 
+  const activePanes = () => (state.mode === 'site' ? [panes.full] : [panes.original, panes.translated]);
+
+  function syncModeButtons() {
+    previewModeGroup.hidden = !site;
+    previewSyncBtn.hidden = state.mode === 'site';
+    previewSyncBtn.setAttribute('aria-pressed', String(state.sync));
+    previewPanes.dataset.mode = state.mode;
+    previewModeButtons.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.previewMode === state.mode)));
+  }
+
   function syncPages() {
-    const pages = panes.original.source ? panes.original.source.pages : [];
+    const source = state.mode === 'site' ? panes.full.source : panes.original.source;
+    const pages = source ? source.pages : [];
     pageDropdown.setOptions(
       pages.map((p) => ({ value: p, label: `/${p}`, dot: false })),
       state.path
@@ -121,12 +140,36 @@ export function createPreviewPanel(els, { logger }) {
     }
   }
 
-  const renderAll = (opts) => Promise.all(allPanes.map((pane) => renderPane(pane, opts)));
+  const renderActive = (opts) => Promise.all(activePanes().map((pane) => renderPane(pane, opts)));
 
   function navigate(path, hash = '') {
     state.path = path;
     syncPages();
-    renderAll({ hash });
+    renderActive({ hash });
+  }
+
+  // ---------- Modalità: Confronto / Sito intero ----------
+
+  // "en/servizi/index.html" -> "servizi/index.html": il pannello Tradotto lavora senza cartella lingua
+  function toOriginalPath(path) {
+    if (!path || !site) return path;
+    const dir = site.dirs.filter((d) => path.startsWith(d)).sort((a, b) => b.length - a.length)[0];
+    const bare = dir ? path.slice(dir.length) : path;
+    return panes.original.source && !panes.original.source.hasFile(bare) ? panes.original.source.defaultPage : bare;
+  }
+
+  function setMode(mode, { remember = true } = {}) {
+    if (mode === 'site' && !site) mode = 'compare';
+    if (mode === state.mode) return;
+
+    if (mode === 'compare') state.path = toOriginalPath(state.path);
+    state.mode = mode;
+    if (remember) settingsStorage.setPreviewMode(mode);
+
+    syncModeButtons();
+    syncPages();
+    requestAnimationFrame(layout);
+    renderActive();
   }
 
   // ---------- Espansione a tutto schermo ----------
@@ -147,13 +190,23 @@ export function createPreviewPanel(els, { logger }) {
     });
   });
 
+  previewModeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => setMode(btn.dataset.previewMode));
+  });
+
+  previewSyncBtn.addEventListener('click', () => {
+    state.sync = !state.sync;
+    settingsStorage.setPreviewSync(state.sync);
+    previewSyncBtn.setAttribute('aria-pressed', String(state.sync));
+  });
+
   previewExpandBtn.addEventListener('click', () => setExpanded(!state.expanded));
 
   // Dimentica cookie e dati salvati dai due siti (per rivedere banner cookie, verifica età, ecc.)
   previewResetBtn.addEventListener('click', () => {
     allPanes.forEach((pane) => pane.storage.reset());
     logger.info('Anteprima: cookie e dati dei siti azzerati.');
-    renderAll();
+    renderActive();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -170,16 +223,26 @@ export function createPreviewPanel(els, { logger }) {
     if (msg.type === 'storage') {
       pane.storage.apply(msg);
     } else if (msg.type === 'navigate') {
-      // Vale per entrambi i pannelli, così restano confrontabili (anche per pagine PHP o non elencate)
+      // Nel confronto vale per entrambi i pannelli, così restano confrontabili (anche per pagine PHP o non elencate)
+      if (state.mode === 'site' && !pane.source.hasFile(msg.path)) {
+        logger.warn(`Anteprima: la pagina "${msg.path}" non esiste in questa lingua.`);
+        return;
+      }
       state.path = msg.path;
       syncPages();
-      renderAll({ hash: msg.hash });
+      renderActive({ hash: msg.hash });
+    } else if (msg.type === 'scroll') {
+      // I due pannelli del Confronto scorrono insieme (in proporzione: le pagine hanno altezze diverse)
+      if (!state.sync || state.mode !== 'compare' || typeof msg.ratio !== 'number') return;
+      const other = pane.key === 'original' ? panes.translated : pane.key === 'translated' ? panes.original : null;
+      other?.frame.contentWindow?.postMessage({ source: PREVIEW_MESSAGE_SOURCE, type: 'scrollTo', ratio: msg.ratio }, '*');
     } else if (msg.type === 'missing') {
       logger.warn(`Anteprima: il link "${msg.ref}" non punta a nessun file del progetto.`);
     }
   });
 
   syncDevices();
+  syncModeButtons();
   setStatus(panes.translated, 'empty', 'La versione tradotta comparirà qui al termine della traduzione.');
 
   // ---------- API pubblica ----------
@@ -189,19 +252,37 @@ export function createPreviewPanel(els, { logger }) {
       allPanes.forEach((pane) => pane.storage.reset());
       panes.original.source = source;
       panes.translated.source = null;
+      panes.full.source = null;
+      site = null;
+      state.mode = 'compare';
       state.path = source.defaultPage;
 
       previewCard.hidden = false;
 
+      syncModeButtons();
       syncPages();
       layout();
-      renderAll();
+      Promise.all([renderPane(panes.original), renderPane(panes.translated)]);
     },
 
-    // Traduzione completata: il pannello di destra mostra il sito tradotto (l'originale non si ricarica)
-    setTranslated(source) {
+    // Traduzione completata: il pannello di destra mostra il sito tradotto (l'originale non si ricarica).
+    // Con "Progetto completo" arriva anche il sito intero: compare il selettore di modalità.
+    setTranslated(source, { site: fullSite = null } = {}) {
       panes.translated.source = source;
-      renderPane(panes.translated);
+      site = fullSite;
+      panes.full.source = site ? site.source : null;
+      if (state.mode === 'site' && site && !site.source.hasFile(state.path)) {
+        state.path = site.source.defaultPage; // la nuova versione del sito non ha più la pagina che stavi guardando
+        syncPages();
+      }
+
+      const wanted = site && settingsStorage.getPreviewMode() === 'site' ? 'site' : 'compare';
+      if (wanted !== state.mode) {
+        setMode(wanted, { remember: false });
+      } else {
+        syncModeButtons();
+        renderPane(state.mode === 'site' ? panes.full : panes.translated);
+      }
 
       if (!state.expanded && !previewCard.parentElement.classList.contains('side-by-side')) {
         previewCard.scrollIntoView({ behavior: 'smooth', block: 'start' });

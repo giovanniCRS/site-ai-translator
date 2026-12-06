@@ -7,7 +7,7 @@ import { escapeHtml, getExt, replaceAsync } from '../utils/text.js';
 import { serializeHtmlDoc } from '../utils/html.js';
 import { mimeFor } from '../utils/mime.js';
 import { detectSiteRoot } from '../utils/paths.js';
-import { BRIDGE_SCRIPT, buildScrollToHashScript } from './preview-bridge.js';
+import { BRIDGE_SCRIPT, buildHostScript, buildScrollToHashScript } from './preview-bridge.js';
 import { buildStorageShim } from './preview-storage.js';
 
 const MAX_ASSET_BYTES = 6 * 1024 * 1024;        // oltre questa soglia l'asset non viene incorporato
@@ -45,10 +45,13 @@ h1{font-size:16px;margin:0 0 6px}p{margin:0;opacity:.75;max-width:420px}code{fon
 
 /**
  * @param {Array<{ relPath: string, getText: () => Promise<string>, getBlob: () => Promise<Blob> }>} entries
- * @param {{ prefix?: string }} [options]  prefix: prefisso lingua dei link (es. "/en/"), solo per il sito tradotto
+ * @param {object} [options]
+ * @param {string}  [options.prefix]  prefisso lingua dei link (es. "/en/"), solo per il sito tradotto
+ * @param {string}  [options.root]    radice del sito già nota (es. '' per il progetto completo); altrimenti si ricava dai percorsi
+ * @param {boolean} [options.host]    progetto completo: collega il selettore lingue all'anteprima (vedi buildHostScript)
  */
-export function createPreviewSource(entries, { prefix = '/' } = {}) {
-  const root = detectSiteRoot(entries.map((e) => e.relPath));
+export function createPreviewSource(entries, { prefix = '/', root: knownRoot = null, host = false } = {}) {
+  const root = knownRoot ?? detectSiteRoot(entries.map((e) => e.relPath));
   const prefixDir = prefix && prefix !== '/' ? prefix.replace(/^\/+/, '') : null; // "en/"
 
   /** @type {Map<string, object>} percorso (relativo alla radice del sito) -> entry */
@@ -302,6 +305,13 @@ export function createPreviewSource(entries, { prefix = '/' } = {}) {
     rewriteAnchors(doc, path);
     await Promise.all(tasks);
 
+    // Progetto completo: il selettore lingue naviga dentro l'anteprima invece che cambiare URL
+    if (host) {
+      const hostScript = doc.createElement('script');
+      hostScript.textContent = buildHostScript(path);
+      doc.head.prepend(hostScript);
+    }
+
     // Script di supporto: navigazione tra pagine e scroll all'ancora
     const bridge = doc.createElement('script');
     bridge.textContent = BRIDGE_SCRIPT;
@@ -328,6 +338,7 @@ export function createPreviewSource(entries, { prefix = '/' } = {}) {
     pages,
     defaultPage,
     hasPage: (path) => pages.includes(path),
+    hasFile: (path) => files.has(path),
     buildPage,
   };
 }

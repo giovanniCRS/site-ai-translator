@@ -43,6 +43,19 @@
   color: var(--ink-3);
 }
 
+.field input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.field .optional {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.field[hidden] {
+  display: none;
+}
+
 .field input:hover,
 .field select:hover {
   border-color: var(--accent-line);
@@ -179,6 +192,15 @@
 
 .btn-run:active:not(:disabled) {
   transform: translateY(1px);
+}
+
+.btn-add-lang {
+  flex: none;
+  width: 100%;
+}
+
+.btn-add-lang[hidden] {
+  display: none;
 }
 
 .btn-run:disabled {

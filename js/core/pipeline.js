@@ -1,8 +1,12 @@
 import { TRANSLATABLE_EXTS } from '../config/constants.js';
-import { toWorkingEntries } from '../io/file-source.js';
 import { OutputArchive } from '../io/zip-io.js';
 import { getExt } from '../utils/text.js';
 import { normalizePrefix } from '../utils/url.js';
+import { nativeName, resolveLangCode } from '../config/languages.js';
+import { MANIFEST_PATH, createManifest, languageDirs, serializeManifest, withLanguage } from './manifest.js';
+import { loadProject } from './project-layout.js';
+import { SWITCHER_CONFIG_PATH, SWITCHER_JS_PATH, buildConfigJs, injectSwitcher, isPageFile, loadSwitcherSource, stripSwitcher } from './switcher.js';
+import { injectHreflang, stripHreflang } from './hreflang.js';
 import { translateCode } from './code-translator.js';
 import { translateHtml } from './html-translator.js';
 
@@ -13,6 +17,9 @@ const textEntry = (relPath, text) => ({
   getBlob: async () => new Blob([text]),
 });
 
+// Stessa entry con un altro percorso (usata per l'anteprima del progetto completo)
+const reroot = (entry, relPath) => ({ ...entry, relPath });
+
 const TRANSLATION_SPAN = 70; // % della barra globale riservata alla fase di traduzione
 const TRANSLATION_START = 15;
 
@@ -21,17 +28,19 @@ const TRANSLATION_START = 15;
  *
  * @param {object} params
  * @param {Array}  params.selectedFiles   file selezionati ({ file, relPath })
- * @param {object} params.options         { apiKey, model, targetLang, langPrefix, wrapInPrefix }
+ * @param {object} params.options         { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang?, manifest?, outputMode?: 'folders'|'full', switcherPosition?, siteUrl? (indirizzo online del sito: abilita i tag hreflang) }
  * @param {object} params.client          client Groq
  * @param {object} params.logger          logger (info/dim/warn/error/success/node)
  * @param {object} params.progress        progresso ({ update })
  * @param {object} [params.control]       controllo pausa/termina (run-control); se assente non si può interrompere
- * @returns {Promise<{ blob: Blob|null, files: Array, cancelled: boolean, stats: { translated: number, copied: number, failed: number } }>}
+ * @returns {Promise<{ blob: Blob|null, files: Array, cancelled: boolean, manifest: object|null, stats: { translated: number, copied: number, failed: number } }>}
  *          se l'utente termina, cancelled è true e blob/files sono vuoti
  *          files: entry del sito tradotto ({ relPath, getText, getBlob }) senza cartella prefisso, per l'anteprima
+ *          site: solo in modalità completa, { files, dirs } = il progetto esattamente come finisce nello ZIP (con selettore),
+ *                per provarlo nell'anteprima "Sito intero"; altrimenti null
  */
 export async function runTranslation({ selectedFiles, options, client: rawClient, logger, progress, control = null }) {
-  const { apiKey, model, targetLang, langPrefix, wrapInPrefix } = options;
+  const { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang, manifest: existingManifest, outputMode = 'folders', switcherPosition = 'auto', siteUrl = '' } = options;
 
   // Ogni chiamata API passa dal checkpoint (pausa) e porta il segnale di annullamento
   const client = control
@@ -48,7 +57,11 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
   logger.node(`[Fase 1: Scanner] Analisi file del progetto (Modello: ${model})...`);
   progress.update({ percent: 5, stage: 'scanner', label: 'Analisi file in corso...', subPercent: 0, subLabel: 'Preparazione' });
 
-  const entries = await toWorkingEntries(selectedFiles, logger);
+  const { entries, languageEntries, ignored } = await loadProject(selectedFiles, logger);
+  if (existingManifest) {
+    const present = existingManifest.languages.map((l) => l.code.toUpperCase()).join(', ') || 'nessuna';
+    logger.info(`Progetto multilingua (lingue presenti: ${present}): traduco dal sito originale, ${ignored} file di traduzioni e configurazione ignorati.`);
+  }
 
   const toTranslate = [];
   const toCopy = [];
@@ -74,6 +87,78 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
   const outRoot = wrapInPrefix && normalizedPrefix !== '/' ? normalizedPrefix.slice(1) : '';
   const archive = new OutputArchive(outRoot);
   if (outRoot) logger.info(`I file verranno inseriti nella cartella "${outRoot}" dello ZIP.`);
+
+  // Progetto completo: sito originale + cartelle lingua + selettore. Richiede una cartella per lingua.
+  const full = outputMode === 'full' && Boolean(outRoot);
+  if (outputMode === 'full' && !outRoot) logger.warn('Il progetto completo richiede una cartella per lingua: esporto solo la cartella tradotta.');
+  const switcherSource = full ? await loadSwitcherSource() : null;
+  const injection = { injected: 0, missing: [], partials: [], hreflang: 0, noHead: [] };
+
+  // Elenco lingue del progetto (con la nuova lingua): serve solo se ogni lingua ha la sua cartella
+  let manifest = null;
+  if (outRoot) {
+    const code = resolveLangCode(targetLang, normalizedPrefix);
+    const base = existingManifest ?? createManifest(sourceLang ?? { code: 'it', name: 'Italiano' });
+    if (base.languages.some((l) => l.code === code)) {
+      logger.warn(`La lingua ${code.toUpperCase()} è già presente: la sua cartella viene rigenerata.`);
+    }
+    manifest = withLanguage(base, { code, name: nativeName(code, targetLang), prefix: normalizedPrefix });
+    if (full) {
+      manifest = { ...manifest, switcher: { position: switcherPosition } };
+      if (siteUrl) manifest = { ...manifest, siteUrl };
+      else delete manifest.siteUrl; // senza indirizzo non si scrivono hreflang e non si ricorda quello vecchio
+    }
+  }
+
+  // Percorsi di tutte le pagine del progetto finale: gli hreflang puntano solo a versioni che esistono davvero
+  const pagePaths = new Set();
+  if (full && siteUrl) {
+    for (const entry of entries) {
+      if (!isPageFile(getExt(entry.relPath))) continue;
+      pagePaths.add(entry.relPath);
+      pagePaths.add(outRoot + entry.relPath);
+    }
+    for (const entry of languageEntries) {
+      if (!entry.relPath.startsWith(outRoot) && isPageFile(getExt(entry.relPath))) pagePaths.add(entry.relPath);
+    }
+  }
+  const langDirs = manifest ? manifest.languages.map((l) => ({ code: l.code, dir: l.prefix.replace(/^\/+/, '') })) : [];
+  const allLangs = manifest ? [{ code: manifest.sourceLanguage.code, dir: '' }, ...langDirs] : [];
+
+  // Tag hreflang per una pagina: tutte le sue versioni nelle altre lingue (se esistono) + x-default
+  const withHreflang = (pathFromRoot, ext, text) => {
+    if (!full || !isPageFile(ext)) return text;
+    const clean = stripHreflang(text);
+    if (!siteUrl) return clean;
+
+    const own = langDirs.filter((l) => pathFromRoot.startsWith(l.dir)).sort((a, b) => b.dir.length - a.dir.length)[0];
+    const inner = own ? pathFromRoot.slice(own.dir.length) : pathFromRoot;
+    const alternates = allLangs
+      .map((l) => ({ code: l.code, path: l.dir + inner }))
+      .filter((a) => pagePaths.has(a.path));
+    const result = injectHreflang(clean, alternates, siteUrl, pagePaths.has(inner) ? inner : null);
+
+    if (result.status === 'injected') injection.hreflang++;
+    if (result.status === 'no-head') injection.noHead.push(pathFromRoot);
+    return result.text;
+  };
+
+  // Inserisce il selettore in una pagina (solo HTML/PHP, solo in modalità completa)
+  const withSwitcher = (pathFromRoot, ext, text) => {
+    if (!full || !isPageFile(ext)) return text;
+    const result = injectSwitcher(text, pathFromRoot);
+    if (result.status === 'injected') injection.injected++;
+    if (result.status === 'no-body') injection.missing.push(pathFromRoot);
+    if (result.partial) injection.partials.push(pathFromRoot);
+    return result.text;
+  };
+
+  // Copia in memoria dello ZIP completo, per l'anteprima "Sito intero"
+  const siteFiles = full ? [] : null;
+  const siteAdd = (relPath, textOrEntry) => {
+    if (!siteFiles) return;
+    siteFiles.push(typeof textOrEntry === 'string' ? textEntry(relPath, textOrEntry) : reroot(textOrEntry, relPath));
+  };
 
   const total = Math.max(toTranslate.length, 1);
   const stats = { translated: 0, copied: toCopy.length, failed: 0 };
@@ -114,15 +199,17 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
     };
 
     try {
-      const content = await file.getText();
+      const content = isPageFile(file.ext) ? stripHreflang(stripSwitcher(await file.getText())) : await file.getText();
       const ctx = { client, apiKey, model, targetLang, langPrefix, logger, onSubProgress };
 
       const translated = file.ext === '.html' || file.ext === '.htm'
         ? await translateHtml(content, file.relPath, ctx)
         : await translateCode(content, file.ext, file.relPath, ctx);
 
-      archive.add(file.relPath, translated);
-      outputFiles.push(textEntry(file.relPath, translated));
+      const finalText = withSwitcher(outRoot + file.relPath, file.ext, withHreflang(outRoot + file.relPath, file.ext, translated));
+      archive.add(file.relPath, finalText);
+      siteAdd(outRoot + file.relPath, finalText);
+      outputFiles.push(textEntry(file.relPath, translated)); // l'anteprima mostra la pagina senza selettore
       stats.translated++;
       logger.success(`Completato: ${file.relPath}`);
     } catch (err) {
@@ -133,6 +220,7 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
       stats.failed++;
       logger.error(`Errore su ${file.relPath}: ${err.message}`);
       archive.add(file.relPath, await file.getBlob()); // fallback: copia l'originale
+      siteAdd(outRoot + file.relPath, file);
       outputFiles.push(file);
     }
   }
@@ -140,7 +228,7 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
   // Terminata dall'utente: si scarta tutto, nessun archivio
   if (cancelled) {
     logger.warn('Traduzione annullata: nessun file viene prodotto.');
-    return { blob: null, files: [], stats, cancelled: true };
+    return { blob: null, files: [], stats, cancelled: true, manifest: null, site: null };
   }
 
   // ---------- Fase 3: Saver ----------
@@ -149,9 +237,70 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
 
   for (const asset of toCopy) {
     archive.add(asset.relPath, await asset.getBlob());
+    siteAdd(outRoot + asset.relPath, asset);
     outputFiles.push(asset);
   }
 
+  // Elenco lingue del progetto: salvato nello ZIP
+  if (manifest) {
+    archive.addAtRoot(MANIFEST_PATH, serializeManifest(manifest));
+    siteAdd(MANIFEST_PATH, serializeManifest(manifest));
+  }
+
+  // Progetto completo: originale con selettore, cartelle delle altre lingue e file del selettore
+  if (full) {
+    progress.update({ percent: 94, stage: 'saver', label: 'Ricostruzione del progetto completo...', subPercent: 70, subLabel: 'Sito originale e selettore lingue' });
+
+    for (const entry of entries) {
+      const ext = getExt(entry.relPath);
+      if (isPageFile(ext)) {
+        const text = withSwitcher(entry.relPath, ext, withHreflang(entry.relPath, ext, await entry.getText()));
+        archive.addAtRoot(entry.relPath, text);
+        siteAdd(entry.relPath, text);
+      } else {
+        archive.addAtRoot(entry.relPath, await entry.getBlob());
+        siteAdd(entry.relPath, entry);
+      }
+    }
+
+    // Cartelle di lingue già presenti (tranne quella appena rigenerata): restano come sono, con il selettore se mancava
+    for (const entry of languageEntries) {
+      if (entry.relPath.startsWith(outRoot)) continue;
+      const ext = getExt(entry.relPath);
+      if (isPageFile(ext)) {
+        const text = withSwitcher(entry.relPath, ext, withHreflang(entry.relPath, ext, await entry.getText()));
+        archive.addAtRoot(entry.relPath, text);
+        siteAdd(entry.relPath, text);
+      } else {
+        archive.addAtRoot(entry.relPath, await entry.getBlob());
+        siteAdd(entry.relPath, entry);
+      }
+    }
+
+    const configJs = buildConfigJs(manifest, switcherPosition);
+    archive.addAtRoot(SWITCHER_JS_PATH, switcherSource);
+    archive.addAtRoot(SWITCHER_CONFIG_PATH, configJs);
+    siteAdd(SWITCHER_JS_PATH, switcherSource);
+    siteAdd(SWITCHER_CONFIG_PATH, configJs);
+
+    logger.info(`Selettore lingue inserito in ${injection.injected} pagine.`);
+    if (siteUrl) {
+      logger.info(`Tag hreflang scritti in ${injection.hreflang} pagine (indirizzo del sito: ${siteUrl}).`);
+      if (injection.noHead.length) {
+        const shown = injection.noHead.slice(0, 5).join(', ');
+        logger.warn(`Senza </head>, quindi senza hreflang (${injection.noHead.length}): ${shown}${injection.noHead.length > 5 ? '…' : ''}`);
+      }
+    }
+    if (injection.missing.length) {
+      const shown = injection.missing.slice(0, 5).join(', ');
+      logger.warn(`Senza </body>, quindi senza selettore (${injection.missing.length}): ${shown}${injection.missing.length > 5 ? '…' : ''}`);
+    }
+    if (injection.partials.length) {
+      logger.warn(`Frammenti inclusi da altre pagine (${injection.partials.join(', ')}): il selettore punta a /${SWITCHER_JS_PATH}, quindi richiede il sito alla radice del dominio.`);
+    }
+  }
+
   const blob = await archive.generate();
-  return { blob, files: outputFiles, stats, cancelled };
+  const site = siteFiles && manifest ? { files: siteFiles, dirs: languageDirs(manifest) } : null;
+  return { blob, files: outputFiles, stats, cancelled, manifest, site };
 }

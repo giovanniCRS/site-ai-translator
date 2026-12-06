@@ -23,6 +23,8 @@ export const els = {
   projectSummary: byId('projectSummary'),
   projectName: byId('projectName'),
   projectChips: byId('projectChips'),
+  projectLangs: byId('projectLangs'),
+  addLangBtn: byId('addLangBtn'),
 
   // Anteprima
   previewCard: byId('previewCard'),
@@ -32,6 +34,9 @@ export const els = {
   previewPageList: byId('previewPageList'),
   previewExpandBtn: byId('previewExpandBtn'),
   previewResetBtn: byId('previewResetBtn'),
+  previewSyncBtn: byId('previewSyncBtn'),
+  previewModeGroup: byId('previewModeGroup'),
+  previewModeButtons: [...document.querySelectorAll('[data-preview-mode]')],
   deviceButtons: [...document.querySelectorAll('[data-device]')],
 
   // Azioni
@@ -47,6 +52,9 @@ export const els = {
   errBadge: byId('errBadge'),
 
   // Lingua
+  outputPanel: byId('outputPanel'),
+  sourceLang: byId('sourceLang'),
+  langNote: byId('langNote'),
   langPreset: byId('langPreset'),
   customLangWrap: byId('customLangWrap'),
   targetLang: byId('targetLang'),

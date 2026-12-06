@@ -36,3 +36,20 @@ export function prefixInternalHref(href, relPath, normalizedPrefix) {
 
   return normalizedPrefix.slice(0, -1) + path + url.search + url.hash;
 }
+
+/**
+ * Indirizzo del sito online ("miosito.it" -> "https://miosito.it"), senza slash finale, query e ancora.
+ * Restituisce '' se vuoto e null se non è un indirizzo http(s) valido.
+ */
+export function normalizeSiteUrl(value) {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.') && url.hostname !== 'localhost') return null;
+    return (url.origin + url.pathname).replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}

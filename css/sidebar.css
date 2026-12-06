@@ -36,10 +36,12 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  border-radius: var(--r-md);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
-  color: var(--accent);
+  border-radius: 12px;
+  /* Marchio pieno e senza bordo: i pulsanti sono contorni, il logo no */
+  background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #7d6bd9));
+  color: var(--accent-ink);
+  cursor: default;
+  user-select: none;
 }
 
 .brand-title {
@@ -199,4 +201,174 @@
 @keyframes engine-pulse {
   0%, 100% { box-shadow: 0 0 0 0 transparent; }
   50% { box-shadow: 0 0 0 5px var(--accent-soft); }
+}
+
+.field-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  padding: var(--s-2) var(--s-3);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-md);
+}
+
+.field-note[hidden] {
+  display: none;
+}
+
+.field-note[data-kind='error'] {
+  color: var(--danger);
+  background: transparent;
+  border-color: var(--danger);
+}
+
+/* ---------- Pannello "Cosa scaricare" ---------- */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.choice:hover {
+  border-color: var(--line-strong);
+}
+
+.choice:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.choice input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.choice strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.choice small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.choice code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+/* Scelta della posizione: una "finestra" con i quattro angoli cliccabili */
+.pos-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pos-picker[hidden] {
+  display: none;
+}
+
+.pos-picker legend {
+  padding: 0;
+  margin-bottom: var(--s-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.pos-mock {
+  position: relative;
+  height: 96px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.pos-lines {
+  position: absolute;
+  inset: 34px 22px 18px;
+  background:
+    linear-gradient(var(--line-strong) 0 0) 0 0 / 70% 6px no-repeat,
+    linear-gradient(var(--line) 0 0) 0 16px / 100% 4px no-repeat,
+    linear-gradient(var(--line) 0 0) 0 26px / 86% 4px no-repeat;
+  pointer-events: none;
+}
+
+.pos-corner {
+  position: absolute;
+  display: block;
+  padding: 7px;
+  cursor: pointer;
+}
+
+.pos-corner input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.pos-corner.tl { top: 0; left: 0; }
+.pos-corner.tr { top: 0; right: 0; }
+.pos-corner.bl { bottom: 0; left: 0; }
+.pos-corner.br { bottom: 0; right: 0; }
+
+.pos-pill {
+  display: block;
+  width: 30px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+.pos-corner:hover .pos-pill {
+  border-color: var(--accent);
+}
+
+.pos-corner input:checked + .pos-pill {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pos-corner input:focus-visible + .pos-pill {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Automatica: indica i due angoli che userà (alto a destra su PC, basso a destra su telefono) */
+.pos-picker[data-value='auto'] .pos-corner.tr .pos-pill,
+.pos-picker[data-value='auto'] .pos-corner.br .pos-pill {
+  border: 1px dashed var(--accent);
+  background: var(--accent-soft);
 }

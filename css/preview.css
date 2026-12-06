@@ -61,6 +61,15 @@
   padding: 6px 9px;
 }
 
+.segmented[hidden] {
+  display: none;
+}
+
+.mode-segmented button {
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
 /* Selettore pagina */
 .preview-page {
   flex: 1 1 200px;
@@ -82,6 +91,16 @@
 
 .preview-tools .icon-btn {
   height: 34px;
+}
+
+.icon-btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.icon-btn[hidden] {
+  display: none;
 }
 
 .preview-card .icon-collapse { display: none; }
@@ -113,6 +132,27 @@
   font-weight: 600;
   color: var(--ink-2);
   border-bottom: 1px solid var(--line);
+}
+
+.pane-hint {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Modalità: "compare" mostra Originale e Tradotto, "site" il solo progetto completo */
+.preview-panes[data-mode='compare'] .preview-pane[data-pane='full'],
+.preview-panes[data-mode='site'] .preview-pane:not([data-pane='full']) {
+  display: none;
+}
+
+.preview-panes[data-mode='site'] {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .pane-dot {
@@ -228,7 +268,11 @@
   }
 
   /* Su telefono l'anteprima parte già in modalità mobile: i preset schermo non servono */
-  .preview-tools .segmented {
+  .preview-tools .icon-segmented {
+    display: none;
+  }
+
+  .pane-hint {
     display: none;
   }
 

@@ -25,10 +25,45 @@ export const BRIDGE_SCRIPT = `(function () {
     parent.postMessage(msg, '*');
   }, true);
   document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+
+  // Scorrimento sincronizzato: comunica la posizione (in proporzione, le pagine hanno altezze diverse) e applica quella dell'altro pannello
+  var applied = 0, queued = false;
+  function ratio() {
+    var el = document.scrollingElement || document.documentElement;
+    var max = el.scrollHeight - el.clientHeight;
+    return max > 0 ? el.scrollTop / max : 0;
+  }
+  window.addEventListener('scroll', function () {
+    if (queued || Date.now() - applied < 150) return;
+    queued = true;
+    requestAnimationFrame(function () {
+      queued = false;
+      parent.postMessage({ source: '${PREVIEW_MESSAGE_SOURCE}', type: 'scroll', ratio: ratio() }, '*');
+    });
+  }, { passive: true });
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (e.source !== parent || !m || m.source !== '${PREVIEW_MESSAGE_SOURCE}' || m.type !== 'scrollTo') return;
+    var el = document.scrollingElement || document.documentElement;
+    applied = Date.now();
+    window.scrollTo({ top: m.ratio * Math.max(el.scrollHeight - el.clientHeight, 0), behavior: 'instant' });
+  });
 })();`;
 
 // Serializza un valore per inserirlo in uno <script> senza poter chiudere il tag.
 const toScriptLiteral = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+
+// Collega il selettore lingue (lang-switcher.js) all'anteprima: radice del sito, pagina corrente e navigazione.
+// Sul sito vero questi dati si ricavano dall'URL; nell'anteprima le pagine sono data/srcdoc, quindi li fornisce l'app.
+export function buildHostScript(page) {
+  return `window.__ST_HOST__ = {
+  root: 'https://site.local/',
+  page: ${toScriptLiteral(page)},
+  navigate: function (path) {
+    parent.postMessage({ source: '${PREVIEW_MESSAGE_SOURCE}', type: 'navigate', path: path, hash: '' }, '*');
+  }
+};`;
+}
 
 // Dopo il caricamento porta in vista l'ancora (#sezione) di un link ad un'altra pagina.
 export function buildScrollToHashScript(hash) {
