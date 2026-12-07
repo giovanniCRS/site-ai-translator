@@ -31,6 +31,19 @@ export const storage = {
   setSwitcherPosition: (device, value) => write(device === 'mobile' ? STORAGE_KEYS.switcherPosMobile : STORAGE_KEYS.switcherPosDesktop, value),
   getSwitcherAdapt: () => read(STORAGE_KEYS.switcherAdapt, null) !== 'off',
   setSwitcherAdapt: (on) => write(STORAGE_KEYS.switcherAdapt, on ? 'on' : 'off'),
+  // Lingue già prodotte per un progetto (per nome): serve ad avvisare se si ricarica il sito originale senza le cartelle tradotte
+  getProjectLanguages(name) {
+    try { return JSON.parse(read(STORAGE_KEYS.knownProjects, '{}'))[name] ?? []; } catch { return []; }
+  },
+  rememberProjectLanguages(name, codes) {
+    let all = {};
+    try { all = JSON.parse(read(STORAGE_KEYS.knownProjects, '{}')) ?? {}; } catch { all = {}; }
+    delete all[name];
+    all[name] = codes;
+    const names = Object.keys(all);
+    for (const old of names.slice(0, Math.max(0, names.length - 30))) delete all[old]; // al massimo 30 progetti
+    write(STORAGE_KEYS.knownProjects, JSON.stringify(all));
+  },
   getPreviewMode: () => read(STORAGE_KEYS.previewMode, null),
   setPreviewMode: (value) => write(STORAGE_KEYS.previewMode, value),
   getPreviewSync: () => read(STORAGE_KEYS.previewSync, null) !== 'off',

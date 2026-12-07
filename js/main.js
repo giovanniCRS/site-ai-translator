@@ -5,6 +5,7 @@ import { summarizeProject } from './core/project-summary.js';
 import { runTranslation } from './core/pipeline.js';
 import { createRunControl } from './core/run-control.js';
 import { createGroqClient } from './services/groq-client.js';
+import { storage } from './services/storage.js';
 import { initConsoleDock } from './ui/console-dock.js';
 import { initDropzone } from './ui/dropzone.js';
 import { els } from './ui/dom.js';
@@ -40,6 +41,8 @@ initConsoleDock(els, logger);
 
 let selectedFiles = [];
 let manifest = null; // elenco lingue del progetto (se già multilingua o dopo una traduzione)
+let projectLabel = '';
+let carriedLanguageEntries = []; // cartelle lingua prodotte in questa sessione: nel run successivo restano nello ZIP
 
 initDropzone(els, {
   async onSelect(files, label) {
@@ -48,6 +51,8 @@ initDropzone(els, {
     try {
       const summary = await summarizeProject(files);
       selectedFiles = files;
+      projectLabel = label;
+      carriedLanguageEntries = [];
       els.startBtn.disabled = false;
       download.hide();
       els.addLangBtn.hidden = true;
@@ -57,6 +62,12 @@ initDropzone(els, {
       language.setManifest(manifest);
       output.applyManifest(manifest);
       logger.info(`Caricato "${label}" (${summary.total} file: ${summary.html} HTML, ${summary.js} JS, ${summary.php} PHP, ${summary.assets} asset).`);
+
+      // Sito originale ricaricato dopo averlo già tradotto: l'elenco lingue ripartirebbe da zero
+      const known = summary.manifest ? [] : storage.getProjectLanguages(label);
+      if (known.length > 0) {
+        logger.warn(`"${label}" risulta già tradotto in ${known.map((c) => c.toUpperCase()).join(', ')}, ma qui non ci sono le sue cartelle: il selettore elencherebbe solo la nuova lingua. Per tenerle tutte carica la cartella completa del sito (con _translator/), non l'originale.`);
+      }
 
       // Prima si chiude la sidebar, poi riquadri e anteprima prendono il nuovo posto
       await layout.enterProjectMode(() => {
@@ -161,7 +172,7 @@ els.startBtn.addEventListener('click', async () => {
 
   try {
     const { blob, files, stats, cancelled, manifest: updated, site } = await runTranslation({
-      selectedFiles, options, client, logger, progress, control,
+      selectedFiles, options, client, logger, progress, control, carriedLanguageEntries,
     });
 
     if (cancelled) {
@@ -187,6 +198,10 @@ els.startBtn.addEventListener('click', async () => {
     // Con una cartella per lingua si può aggiungere un'altra lingua partendo da qui
     if (updated) {
       manifest = updated;
+      if (site) {
+        carriedLanguageEntries = site.files.filter((e) => site.dirs.some((dir) => e.relPath.startsWith(dir)));
+        storage.rememberProjectLanguages(projectLabel, updated.languages.map((l) => l.code));
+      }
       els.addLangBtn.hidden = false;
       logger.info(options.outputMode === 'full'
         ? 'Lo ZIP contiene il progetto completo: estrailo nella cartella del sito (anche sopra la versione precedente).'

@@ -35,6 +35,7 @@ export const STORAGE_KEYS = {
   switcherAdapt: 'st_switcher_adapt',
   previewMode: 'st_preview_mode',
   previewSync: 'st_preview_sync',
+  knownProjects: 'st_known_projects',
 };
 
 // Sotto questa larghezza la sidebar diventa un drawer (deve coincidere con css/responsive.css)

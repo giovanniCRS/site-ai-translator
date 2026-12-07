@@ -33,13 +33,15 @@ const TRANSLATION_START = 15;
  * @param {object} params.logger          logger (info/dim/warn/error/success/node)
  * @param {object} params.progress        progresso ({ update })
  * @param {object} [params.control]       controllo pausa/termina (run-control); se assente non si può interrompere
+ * @param {Array}  [params.carriedLanguageEntries]  cartelle lingua prodotte da una traduzione precedente nella stessa sessione:
+ *          si aggiungono a quelle lette dal progetto, così aggiungendo una lingua le precedenti non spariscono dallo ZIP
  * @returns {Promise<{ blob: Blob|null, files: Array, cancelled: boolean, manifest: object|null, stats: { translated: number, copied: number, failed: number } }>}
  *          se l'utente termina, cancelled è true e blob/files sono vuoti
  *          files: entry del sito tradotto ({ relPath, getText, getBlob }) senza cartella prefisso, per l'anteprima
  *          site: solo in modalità completa, { files, dirs } = il progetto esattamente come finisce nello ZIP (con selettore),
  *                per provarlo nell'anteprima "Sito intero"; altrimenti null
  */
-export async function runTranslation({ selectedFiles, options, client: rawClient, logger, progress, control = null }) {
+export async function runTranslation({ selectedFiles, options, client: rawClient, logger, progress, control = null, carriedLanguageEntries = [] }) {
   const { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang, manifest: existingManifest, outputMode = 'folders', siteUrl = '' } = options;
   const switcherSettings = normalizeSwitcherSettings(options.switcher);
 
@@ -58,7 +60,12 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
   logger.node(`[Fase 1: Scanner] Analisi file del progetto (Modello: ${model})...`);
   progress.update({ percent: 5, stage: 'scanner', label: 'Analisi file in corso...', subPercent: 0, subLabel: 'Preparazione' });
 
-  const { entries, languageEntries, ignored } = await loadProject(selectedFiles, logger);
+  const loaded = await loadProject(selectedFiles, logger);
+  const { entries, ignored } = loaded;
+
+  // Cartelle lingua già presenti: quelle lette dal progetto + quelle prodotte prima, in questa sessione
+  const loadedPaths = new Set(loaded.languageEntries.map((e) => e.relPath));
+  const languageEntries = [...loaded.languageEntries, ...carriedLanguageEntries.filter((e) => !loadedPaths.has(e.relPath))];
   if (existingManifest) {
     const present = existingManifest.languages.map((l) => l.code.toUpperCase()).join(', ') || 'nessuna';
     logger.info(`Progetto multilingua (lingue presenti: ${present}): traduco dal sito originale, ${ignored} file di traduzioni e configurazione ignorati.`);
@@ -104,6 +111,15 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
       logger.warn(`La lingua ${code.toUpperCase()} è già presente: la sua cartella viene rigenerata.`);
     }
     manifest = withLanguage(base, { code, name: nativeName(code, targetLang), prefix: normalizedPrefix });
+
+    // Lingue dell'elenco (non quella nuova) senza la loro cartella: nello ZIP non ci saranno e il selettore le mostrerebbe lo stesso
+    if (full) {
+      const missing = base.languages.filter((l) => l.code !== code && !languageEntries.some((e) => e.relPath.startsWith(l.prefix.replace(/^\/+/, ''))));
+      if (missing.length) {
+        const names = missing.map((l) => `${l.code.toUpperCase()} (${l.prefix})`).join(', ');
+        logger.warn(`Le cartelle ${names} non sono in questo progetto: non saranno nello ZIP. Estrailo sopra il sito che le contiene già, oppure carica la cartella completa del sito.`);
+      }
+    }
     if (full) {
       manifest = { ...manifest, switcher: switcherSettings };
       if (siteUrl) manifest = { ...manifest, siteUrl };
