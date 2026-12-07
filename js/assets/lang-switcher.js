@@ -346,10 +346,13 @@
     }
   }
 
-  // ---------- Posizione di lettura: cambiando lingua si resta allo stesso punto della pagina ----------
+  // ---------- Posizione di lettura e stato della pagina: cambiando lingua si resta dov'eri, con menu e finestre come li avevi ----------
   // Le pagine tradotte hanno la stessa struttura dell'originale: prima di partire si segna quale elemento stava
   // a circa un terzo dello schermo (con il suo percorso nella pagina) e nella nuova lingua lo si riporta alla stessa altezza.
   // Se la struttura non coincide, si usa la proporzione di scorrimento. Con un #ancora nell'indirizzo vince l'ancora.
+  // Insieme alla posizione si ricorda lo stato di ciò che si riconosce con certezza: <details> e <dialog> aperti, elementi con
+  // aria-expanded (menu, accordion), tab, caselle, campi compilati, riquadri con scorrimento proprio. Ogni gruppo si ripristina
+  // solo se nella nuova pagina ce ne sono tanti quanti nell'originale. Quello che il sito apre con classi CSS proprie non si può sapere.
   var SCROLL_KEY = 'st_switcher_scroll';
   var SCROLL_MAX_AGE = 20000;
 
@@ -380,11 +383,8 @@
       var el = hit[i];
       if (el === document.documentElement || el === document.body || ownElement(el) || inFixedLayer(el)) continue;
 
-      var path = [];
-      for (var n = el; n && n !== document.body; n = n.parentElement) {
-        path.unshift({ i: Array.prototype.indexOf.call(n.parentElement.children, n), t: n.tagName });
-      }
-      if (!n) break; // fuori dal body: si usa la proporzione
+      var path = pathOf(el);
+      if (!path) break; // fuori dal body: si usa la proporzione
 
       var rect = el.getBoundingClientRect();
       data.path = path;
@@ -394,10 +394,137 @@
     return data;
   }
 
+  function pathOf(el) {
+    var path = [];
+    for (var n = el; n && n !== document.body; n = n.parentElement) {
+      path.unshift({ i: Array.prototype.indexOf.call(n.parentElement.children, n), t: n.tagName });
+    }
+    return n ? path : null; // null = fuori dal body
+  }
+
+  function elementAt(path) {
+    var el = document.body;
+    for (var i = 0; el && i < path.length; i++) {
+      el = el.children[path[i].i];
+      if (!el || el.tagName !== path[i].t) return null;
+    }
+    return el;
+  }
+
+  var FIELD_SELECTOR = 'input:not([type=password]):not([type=file]):not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]):not([type=checkbox]):not([type=radio]), textarea, select';
+  var CHECK_SELECTOR = 'input[type=checkbox], input[type=radio]';
+  var MAX_FIELD_LENGTH = 5000;
+  var MAX_SCAN = 4000;
+
+  function pageList(selector) {
+    return Array.prototype.filter.call(document.querySelectorAll(selector), function (el) { return !ownElement(el); });
+  }
+
+  function fieldSignature(el) {
+    return el.tagName + ':' + (el.type || '') + ':' + (el.name || el.id || '');
+  }
+
+  // Voce di un <select> mostrata di default: quella marcata nel codice, altrimenti la prima
+  function defaultOption(select) {
+    for (var i = 0; i < select.options.length; i++) if (select.options[i].defaultSelected) return i;
+    return 0;
+  }
+
+  function isModal(dialog) {
+    try { return dialog.matches(':modal'); } catch (e) { return false; }
+  }
+
+  function captureState() {
+    var state = {};
+    var group = function (key, selector, read) {
+      var items = pageList(selector);
+      state[key] = { n: items.length, v: items.map(read) };
+    };
+    group('details', 'details', function (el) { return el.open ? 1 : 0; });
+    group('dialog', 'dialog', function (el) { return el.open ? (isModal(el) ? 2 : 1) : 0; });
+    group('expanded', '[aria-expanded]', function (el) { return el.getAttribute('aria-expanded'); });
+    group('tabs', '[role="tab"]', function (el) { return el.getAttribute('aria-selected') === 'true' ? 1 : 0; });
+    group('checks', CHECK_SELECTOR, function (el) { return el.checked ? 1 : 0; });
+
+    var fields = pageList(FIELD_SELECTOR);
+    state.fields = { n: fields.length, v: [] };
+    fields.forEach(function (el, i) {
+      var changed = el.tagName === 'SELECT' ? el.selectedIndex !== defaultOption(el) : el.value !== el.defaultValue;
+      if (changed && String(el.value).length <= MAX_FIELD_LENGTH) state.fields.v.push([i, fieldSignature(el), el.value]);
+    });
+
+    // Riquadri con scorrimento proprio (elenchi, tabelle, finestre): si guardano solo quelli già scorsi
+    state.scrolls = [];
+    var all = document.body.querySelectorAll('*');
+    for (var i = 0; i < all.length && i < MAX_SCAN; i++) {
+      var el = all[i];
+      if ((el.scrollTop > 0 || el.scrollLeft > 0) && !ownElement(el)) {
+        var path = pathOf(el);
+        if (path) state.scrolls.push({ path: path, top: el.scrollTop, left: el.scrollLeft });
+      }
+    }
+    return state;
+  }
+
+  // Un clic su questi elementi è sicuro: non invia moduli e non porta in un'altra pagina
+  function safeToClick(el) {
+    if (el.disabled) return false;
+    if (el.tagName === 'A') { var href = el.getAttribute('href'); return !href || href.charAt(0) === '#'; }
+    if (el.tagName === 'BUTTON') return !(el.type === 'submit' && el.form);
+    return el.tagName !== 'INPUT';
+  }
+
+  // Idempotente: si può rilanciare a caricamento finito. Un elemento si clicca al massimo una volta.
+  function applyState(state, clicked) {
+    var match = function (key, selector) {
+      var items = pageList(selector);
+      return state[key] && state[key].n === items.length ? items : null;
+    };
+    var each = function (key, selector, fn) {
+      var items = match(key, selector);
+      if (items) items.forEach(function (el, i) { try { fn(el, state[key].v[i]); } catch (e) { /* un elemento strano non ferma il resto */ } });
+    };
+    var press = function (el) {
+      if (clicked.indexOf(el) !== -1 || !safeToClick(el)) return;
+      clicked.push(el);
+      el.click();
+    };
+
+    each('details', 'details', function (el, v) { el.open = v === 1; });
+    each('dialog', 'dialog', function (el, v) {
+      if (v && !el.open) { if (v === 2 && el.showModal) el.showModal(); else if (el.show) el.show(); }
+      else if (!v && el.open) el.close();
+    });
+    each('expanded', '[aria-expanded]', function (el, v) { if (el.getAttribute('aria-expanded') !== v) press(el); });
+    each('tabs', '[role="tab"]', function (el, v) { if (v && el.getAttribute('aria-selected') !== 'true') press(el); });
+    each('checks', CHECK_SELECTOR, function (el, v) {
+      if (el.type === 'radio' && !v) return;
+      if (el.checked === !!v) return;
+      el.checked = !!v;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    var fields = match('fields', FIELD_SELECTOR);
+    if (fields) {
+      state.fields.v.forEach(function (f) {
+        var el = fields[f[0]];
+        if (!el || fieldSignature(el) !== f[1]) return;
+        if (el.tagName === 'SELECT' ? el.selectedIndex === defaultOption(el) : el.value === el.defaultValue) el.value = f[2];
+      });
+    }
+
+    (state.scrolls || []).forEach(function (sc) {
+      var el = elementAt(sc.path);
+      if (el && el.scrollTop === 0 && el.scrollLeft === 0) { el.scrollTop = sc.top; el.scrollLeft = sc.left; }
+    });
+  }
+
   function saveScroll(lang) {
     var store = sessionStore();
     if (!store) return;
-    try { store.setItem(SCROLL_KEY, JSON.stringify(captureScroll(lang))); } catch (e) { /* senza memoria di sessione si riparte dall'alto */ }
+    var data = captureScroll(lang);
+    try { data.state = captureState(); } catch (e) { /* senza lo stato si salva comunque la posizione */ }
+    try { store.setItem(SCROLL_KEY, JSON.stringify(data)); } catch (e) { /* senza memoria di sessione si riparte dall'alto */ }
   }
 
   // Posizione salvata per questa pagina (e subito cancellata), solo se è fresca e per la lingua giusta
@@ -419,14 +546,9 @@
   }
 
   function applyScroll(data) {
-    var el = document.body;
-    var found = data.path && data.path.length > 0;
-    for (var i = 0; found && i < data.path.length; i++) {
-      el = el.children[data.path[i].i];
-      if (!el || el.tagName !== data.path[i].t) found = false;
-    }
+    var el = data.path && data.path.length > 0 ? elementAt(data.path) : null;
 
-    if (found) {
+    if (el) {
       var rect = el.getBoundingClientRect();
       scrollInstant(window.pageYOffset + rect.top + data.frac * rect.height - anchorY());
     } else {
@@ -441,9 +563,14 @@
     ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (name) {
       window.addEventListener(name, function () { moved = true; }, { passive: true, once: true });
     });
-    var again = function () { if (!moved) applyScroll(data); };
+    var clicked = [];
+    var apply = function () {
+      if (data.state) applyState(data.state, clicked);
+      if (!location.hash) applyScroll(data);
+    };
+    var again = function () { if (!moved) apply(); };
 
-    applyScroll(data);
+    apply();
     window.addEventListener('load', again);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
   }
@@ -487,7 +614,7 @@
     watchSiteStyle();
 
     var saved = takeSavedScroll();
-    if (saved && !location.hash) restoreScroll(saved);
+    if (saved) restoreScroll(saved);
   }
 
   if (document.body) mount();
