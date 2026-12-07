@@ -5,6 +5,7 @@
  * Non usa fetch: funziona anche aprendo le pagine da file:// e in qualsiasi sottocartella dell'hosting.
  * Posizione: un angolo per i computer e uno per i telefoni (config.positions).
  * Stile: legge colori, font e raggi della pagina e si veste come il sito (config.adapt, attivo di default).
+ * Posizione di lettura: cambiando lingua si resta allo stesso punto della pagina (stesso elemento, stessa altezza).
  */
 (function () {
   'use strict';
@@ -137,6 +138,7 @@
     a.appendChild(code);
 
     a.addEventListener('click', function (e) {
+      if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) saveScroll(lang);
       if (host && typeof host.navigate === 'function') {
         e.preventDefault();
         host.navigate(targetPath(lang));
@@ -344,11 +346,116 @@
     }
   }
 
+  // ---------- Posizione di lettura: cambiando lingua si resta allo stesso punto della pagina ----------
+  // Le pagine tradotte hanno la stessa struttura dell'originale: prima di partire si segna quale elemento stava
+  // a circa un terzo dello schermo (con il suo percorso nella pagina) e nella nuova lingua lo si riporta alla stessa altezza.
+  // Se la struttura non coincide, si usa la proporzione di scorrimento. Con un #ancora nell'indirizzo vince l'ancora.
+  var SCROLL_KEY = 'st_switcher_scroll';
+  var SCROLL_MAX_AGE = 20000;
+
+  function sessionStore() {
+    try { return window.sessionStorage; } catch (e) { return null; }
+  }
+
+  function viewHeight() { return window.innerHeight || document.documentElement.clientHeight; }
+  function anchorY() { return Math.round(viewHeight() * 0.3); }
+
+  function inFixedLayer(el) {
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      var position = getComputedStyle(n).position;
+      if (position === 'fixed' || position === 'sticky') return true;
+    }
+    return false;
+  }
+
+  function captureScroll(lang) {
+    var scrollable = (document.scrollingElement || document.documentElement);
+    var max = scrollable.scrollHeight - viewHeight();
+    var data = { lang: lang.code, t: Date.now(), ratio: max > 0 ? Math.min(1, Math.max(0, window.pageYOffset / max)) : 0, path: [], frac: 0 };
+
+    var x = Math.round((window.innerWidth || document.documentElement.clientWidth) / 2);
+    var y = anchorY();
+    var hit = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+    for (var i = 0; i < hit.length; i++) {
+      var el = hit[i];
+      if (el === document.documentElement || el === document.body || ownElement(el) || inFixedLayer(el)) continue;
+
+      var path = [];
+      for (var n = el; n && n !== document.body; n = n.parentElement) {
+        path.unshift({ i: Array.prototype.indexOf.call(n.parentElement.children, n), t: n.tagName });
+      }
+      if (!n) break; // fuori dal body: si usa la proporzione
+
+      var rect = el.getBoundingClientRect();
+      data.path = path;
+      data.frac = rect.height > 0 ? Math.min(1, Math.max(0, (y - rect.top) / rect.height)) : 0;
+      break;
+    }
+    return data;
+  }
+
+  function saveScroll(lang) {
+    var store = sessionStore();
+    if (!store) return;
+    try { store.setItem(SCROLL_KEY, JSON.stringify(captureScroll(lang))); } catch (e) { /* senza memoria di sessione si riparte dall'alto */ }
+  }
+
+  // Posizione salvata per questa pagina (e subito cancellata), solo se è fresca e per la lingua giusta
+  function takeSavedScroll() {
+    var store = sessionStore();
+    if (!store) return null;
+    var data = null;
+    try {
+      var raw = store.getItem(SCROLL_KEY);
+      store.removeItem(SCROLL_KEY);
+      data = raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+    if (!data || data.lang !== current.code || Date.now() - data.t > SCROLL_MAX_AGE) return null;
+    return data;
+  }
+
+  function scrollInstant(top) {
+    try { window.scrollTo({ top: top, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, top); }
+  }
+
+  function applyScroll(data) {
+    var el = document.body;
+    var found = data.path && data.path.length > 0;
+    for (var i = 0; found && i < data.path.length; i++) {
+      el = el.children[data.path[i].i];
+      if (!el || el.tagName !== data.path[i].t) found = false;
+    }
+
+    if (found) {
+      var rect = el.getBoundingClientRect();
+      scrollInstant(window.pageYOffset + rect.top + data.frac * rect.height - anchorY());
+    } else {
+      var scrollable = (document.scrollingElement || document.documentElement);
+      scrollInstant(data.ratio * Math.max(0, scrollable.scrollHeight - viewHeight()));
+    }
+  }
+
+  // Si applica subito e si ripete a caricamento finito (immagini e font cambiano le altezze), se il visitatore non ha già scorso
+  function restoreScroll(data) {
+    var moved = false;
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (name) {
+      window.addEventListener(name, function () { moved = true; }, { passive: true, once: true });
+    });
+    var again = function () { if (!moved) applyScroll(data); };
+
+    applyScroll(data);
+    window.addEventListener('load', again);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+  }
+
   // ---------- Apertura, chiusura e tastiera ----------
   function setOpen(open, focusSelected) {
+    var before = window.pageYOffset;
     list.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
     applyPosition();
+    // In alcuni contesti (per esempio la pagina dentro un iframe scalato) mostrare il menu riporta la pagina in cima: si rimette dov'era
+    if (window.pageYOffset !== before) scrollInstant(before);
     if (open && focusSelected) {
       var sel = options.filter(function (o) { return o.getAttribute('aria-selected') === 'true'; })[0] || options[0];
       sel.focus();
@@ -378,6 +485,9 @@
     document.body.appendChild(holder);
     applyPosition();
     watchSiteStyle();
+
+    var saved = takeSavedScroll();
+    if (saved && !location.hash) restoreScroll(saved);
   }
 
   if (document.body) mount();
