@@ -249,10 +249,10 @@ export function createPreviewPanel(els, { logger }) {
       syncPages();
       renderActive({ hash: msg.hash });
     } else if (msg.type === 'scroll') {
-      // I due pannelli del Confronto scorrono insieme (in proporzione: le pagine hanno altezze diverse)
+      // I due pannelli del Confronto scorrono insieme, sullo stesso punto del testo (le pagine hanno altezze diverse)
       if (!state.sync || state.mode !== 'compare' || typeof msg.ratio !== 'number') return;
       const other = pane.key === 'original' ? panes.translated : pane.key === 'translated' ? panes.original : null;
-      other?.frame.contentWindow?.postMessage({ source: PREVIEW_MESSAGE_SOURCE, type: 'scrollTo', ratio: msg.ratio }, '*');
+      other?.frame.contentWindow?.postMessage({ source: PREVIEW_MESSAGE_SOURCE, type: 'scrollTo', ratio: msg.ratio, path: Array.isArray(msg.path) ? msg.path : null }, '*');
     } else if (msg.type === 'missing') {
       logger.warn(`Anteprima: il link "${msg.ref}" non punta a nessun file del progetto.`);
     }
