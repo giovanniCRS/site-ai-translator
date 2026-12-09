@@ -4,6 +4,7 @@ export const MAX_CHARS_PER_HTML_BATCH = 1200;
 export const MAX_CHARS_PER_CODE_CHUNK = 1400;
 export const DELAY_BETWEEN_CALLS_MS = 2500;
 export const MAX_RETRIES = 5;
+export const REQUEST_TIMEOUT_MS = 90000;
 
 export const TRANSLATABLE_EXTS = new Set(['.html', '.htm', '.js', '.php']);
 export const SKIP_HTML_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'SVG']);

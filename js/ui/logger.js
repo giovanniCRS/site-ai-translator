@@ -7,7 +7,7 @@ const formatClock = (seconds) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export function createLogger({ terminalBody, errBadge, consoleDot, consoleDrawer, liveStatus, liveStatusText }) {
+export function createLogger({ terminalBody, errBadge, consoleDot, consoleDrawer, liveStatus, liveStatusText, quotaNotice, quotaTitle, quotaText, quotaClock }) {
   let errorCount = 0;
   let unseen = 0; // errori e avvisi arrivati mentre il terminale era chiuso
 
@@ -62,7 +62,7 @@ export function createLogger({ terminalBody, errBadge, consoleDot, consoleDrawer
 
   // ---------- Attesa: conto alla rovescia nel terminale e nella riga di stato ----------
   // Restituisce una funzione da chiamare quando l'attesa finisce (anche se interrotta).
-  function wait({ seconds, title, short = title, detail = '' }) {
+  function wait({ seconds, title, short = title, detail = '', notice = null }) {
     const started = Date.now();
     const line = write('wait', '');
     const spinner = document.createElement('span');
@@ -71,16 +71,34 @@ export function createLogger({ terminalBody, errBadge, consoleDot, consoleDrawer
     const text = document.createElement('span');
     line.append(spinner, text);
 
+    const showNotice = Boolean(notice && quotaNotice);
     const render = () => {
       const left = Math.max(0, seconds - (Date.now() - started) / 1000);
       text.textContent = ` ${title}. Riprendo da solo tra ${formatClock(left)}.${detail ? ` ${detail}` : ''}`;
-      status(`${short} · riprendo tra ${formatClock(left)}`, { waiting: true });
+      // Con il riquadro grande la riga di stato sarebbe una ripetizione
+      if (!showNotice) status(`${short} · riprendo tra ${formatClock(left)}`, { waiting: true });
+    };
+    // Attese lunghe (limite giornaliero): un riquadro ben visibile con il motivo e l'orario in cui si riprende
+    if (showNotice) {
+      status('', { waiting: true });
+      quotaTitle.textContent = notice.title;
+      quotaText.textContent = notice.text;
+      quotaNotice.hidden = false;
+    }
+    const renderNotice = () => {
+      if (!showNotice) return;
+      const left = Math.max(0, (notice.resumeAt - Date.now()) / 1000);
+      const h = Math.floor(left / 3600);
+      const rest = formatClock(left % 3600);
+      quotaClock.textContent = h > 0 ? `Riprende tra ${h}:${rest.padStart(5, '0')}` : `Riprende tra ${rest}`;
     };
     render();
-    const timer = setInterval(render, 500);
+    renderNotice();
+    const timer = setInterval(() => { render(); renderNotice(); }, 500);
 
     return (outcome = 'Ripreso') => {
       clearInterval(timer);
+      if (showNotice) quotaNotice.hidden = true;
       const total = (Date.now() - started) / 1000;
       const when = document.createElement('span');
       when.className = 'log-time';

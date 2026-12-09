@@ -8,6 +8,7 @@ import { loadProject } from './project-layout.js';
 import { ensurePlacement } from './placement.js';
 import { SWITCHER_CONFIG_PATH, SWITCHER_JS_PATH, buildConfigJs, injectSwitcher, isPageFile, loadSwitcherSource, normalizeSwitcherSettings, stripSwitcher } from './switcher.js';
 import { injectHreflang, stripHreflang } from './hreflang.js';
+import { formatResumeTime, parseRateLimit } from '../services/groq-client.js';
 import { loadFlagData } from './flags.js';
 import { translateCode } from './code-translator.js';
 import { translateHtml } from './html-translator.js';
@@ -25,7 +26,13 @@ const reroot = (entry, relPath) => ({ ...entry, relPath });
 // Errore leggibile al posto della risposta grezza di Groq
 function friendlyError(err) {
   const msg = String(err?.message || err);
-  if (/HTTP 429/.test(msg)) return 'Groq continua a rifiutare le richieste perché il limite del tuo account è finito, anche dopo le attese. Riprova più tardi o cambia modello nelle impostazioni.';
+  if (/HTTP 429/.test(msg)) {
+    const info = parseRateLimit(null, msg);
+    const what = info.window === 'day' ? `${info.resource === 'requests' ? 'le richieste' : 'i token'} di oggi` : 'il limite di utilizzo';
+    const model = info.model ? ` per "${info.model}"` : '';
+    const when = info.waitSec ? ` Groq dice che si libera ${formatResumeTime(Date.now() + info.waitSec * 1000)}.` : '';
+    return `Hai finito ${what}${model}: Groq continua a rifiutare le richieste, anche dopo le attese.${when} Riprova più tardi o cambia modello nelle impostazioni.`;
+  }
   if (/HTTP 401|HTTP 403/.test(msg)) return 'Groq non accetta la chiave API: controlla che sia giusta e attiva.';
   if (/HTTP 413/.test(msg)) return 'Il blocco di testo era troppo grande per il modello.';
   if (/HTTP 5\d\d/.test(msg)) return 'Groq ha avuto un problema temporaneo.';

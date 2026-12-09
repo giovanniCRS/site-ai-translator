@@ -53,6 +53,10 @@ export const els = {
   openConsoleBtn: byId('openConsoleBtn'),
   liveStatus: byId('liveStatus'),
   liveStatusText: byId('liveStatusText'),
+  quotaNotice: byId('quotaNotice'),
+  quotaTitle: byId('quotaTitle'),
+  quotaText: byId('quotaText'),
+  quotaClock: byId('quotaClock'),
   errBadge: byId('errBadge'),
 
   // Lingua
