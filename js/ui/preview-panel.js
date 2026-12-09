@@ -97,6 +97,18 @@ export function createPreviewPanel(els, { logger }) {
   }
 
   // ---------- Scala dell'iframe: simula la larghezza dello schermo scelto ----------
+  // Misure esplicite in pixel anche sull'iframe: con "100%" alcuni browser, dopo un cambio di modalità o di scala,
+  // lasciano l'iframe più basso del dispositivo (la pagina si vede solo in parte e sotto resta bianco).
+  function sizeFrame(pane, w, h) {
+    pane.frame.style.width = `${Math.round(w)}px`;
+    pane.frame.style.height = `${Math.round(h)}px`;
+    const key = `${Math.round(w)}x${Math.round(h)}`;
+    if (pane.frameKey !== key) {
+      pane.frameKey = key;
+      scheduleKick(pane);
+    }
+  }
+
   function layoutPane(pane) {
     // L'altezza massima è quella decisa dal CSS: si toglie l'eventuale altezza impostata prima, si misura, poi si risistema
     pane.stage.style.height = '';
@@ -114,6 +126,7 @@ export function createPreviewPanel(els, { logger }) {
       pane.viewport.style.width = `${deviceW}px`;
       pane.viewport.style.height = `${availH / scale}px`;
       pane.viewport.style.transform = `scale(${scale})`;
+      sizeFrame(pane, deviceW, availH / scale);
       return;
     }
     const scale = Math.min(1, availW / deviceW, availH / deviceH);
@@ -122,6 +135,7 @@ export function createPreviewPanel(els, { logger }) {
     pane.viewport.style.width = `${deviceW}px`;
     pane.viewport.style.height = `${deviceH}px`;
     pane.viewport.style.transform = `scale(${scale})`;
+    sizeFrame(pane, deviceW, deviceH);
     // Il riquadro prende l'altezza del dispositivo (niente vuoto sotto), tranne a schermo intero
     if (!state.expanded) pane.stage.style.height = `${Math.round(deviceH * scale) + STAGE_PADDING * 2}px`;
   }
@@ -138,8 +152,17 @@ export function createPreviewPanel(els, { logger }) {
     frame.style.display = '';
   }
 
+  // Il ridisegno si chiede due volte: subito e un po' dopo, quando font e immagini della pagina sono arrivati
+  function scheduleKick(pane, delay = 150) {
+    clearTimeout(pane.kickTimer);
+    pane.kickTimer = setTimeout(() => requestAnimationFrame(() => kickPaint(pane)), delay);
+  }
+
   allPanes.forEach((pane) => {
-    pane.frame.addEventListener('load', () => requestAnimationFrame(() => kickPaint(pane)));
+    pane.frame.addEventListener('load', () => {
+      requestAnimationFrame(() => kickPaint(pane));
+      scheduleKick(pane, 400);
+    });
   });
   const observer = new ResizeObserver(layout);
   allPanes.forEach((pane) => observer.observe(pane.stage));
@@ -205,6 +228,7 @@ export function createPreviewPanel(els, { logger }) {
     requestAnimationFrame(() => {
       layout();
       requestAnimationFrame(() => activePanes().forEach(kickPaint));
+      activePanes().forEach((pane) => scheduleKick(pane, 400));
     });
     renderActive();
   }
