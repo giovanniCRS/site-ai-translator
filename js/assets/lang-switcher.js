@@ -81,6 +81,10 @@
     '.top-left{top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));flex-direction:column;align-items:flex-start}',
     '.bottom-right{bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));flex-direction:column-reverse;align-items:flex-end}',
     '.bottom-left{bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));flex-direction:column-reverse;align-items:flex-start}',
+    '.inline{position:relative;z-index:auto;display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:middle}',
+    '.inline .trigger{box-shadow:none;padding:6px 10px;white-space:nowrap}',
+    '.inline.d-icon .trigger{padding:7px}.d-icon .label,.d-icon .chev{display:none}.d-icon.d-codes .label{display:inline}',
+    '.inline .list{position:fixed;z-index:2147483000}',
     '.trigger{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--r-trigger);border:1px solid var(--line);',
     'background:var(--bg);color:var(--fg);font:inherit;font-weight:600;cursor:pointer;box-shadow:0 4px 18px var(--shadow)}',
     '.trigger:hover{background:var(--hover)}',
@@ -92,7 +96,10 @@
     '.opt{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 10px;border-radius:var(--r-option);color:var(--fg);text-decoration:none}',
     '.opt:hover{background:var(--hover)}',
     '.opt[aria-selected=true]{color:var(--acc);font-weight:700}',
-    '.code{font-size:12px;opacity:.65;text-transform:uppercase}'
+    '.code{font-size:12px;opacity:.65;text-transform:uppercase}',
+    '.flag{width:18px;height:18px;border-radius:50%;flex:none;display:block}',
+    '.opt .name{display:inline-flex;align-items:center;gap:10px}.opt .name .flag{width:20px;height:20px}',
+    '.d-codes .opt .code{opacity:1;font-weight:700;order:-1;min-width:2.2em;text-transform:uppercase}.d-codes .opt{justify-content:flex-start}'
   ].join('');
 
   var style = document.createElement('style');
@@ -107,11 +114,26 @@
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-label', 'Lingua del sito: ' + current.name);
-  trigger.innerHTML =
-    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  // Aspetto: "names" (Italiano), "codes" (IT), "flags" (bandiera + IT). Senza bandiera per una lingua si usa il globo.
+  var look = cfg.look === 'codes' || cfg.look === 'flags' ? cfg.look : 'names';
+  var flagData = look === 'flags' && cfg.flags ? cfg.flags : {};
+  function flagFor(lang) {
+    if (!flagData[lang.code]) return null;
+    var img = document.createElement('img');
+    img.className = 'flag';
+    img.alt = '';
+    img.src = flagData[lang.code];
+    return img;
+  }
+  function baseText(lang) { return look === 'names' ? lang.name : lang.code.toUpperCase(); }
+  var globe = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14 14 0 0 1 3.8 9.5A14 14 0 0 1 12 21.5 14 14 0 0 1 8.2 12 14 14 0 0 1 12 2.5Z"/></svg>';
+  var lead = flagFor(current);
+  if (lead) trigger.appendChild(lead);
+  else if (look !== 'codes') trigger.insertAdjacentHTML('beforeend', globe);
   var label = document.createElement('span');
-  label.textContent = current.name;
+  label.className = 'label';
+  label.textContent = baseText(current);
   trigger.appendChild(label);
   trigger.insertAdjacentHTML('beforeend',
     '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
@@ -130,7 +152,15 @@
     a.setAttribute('lang', lang.code);
     a.href = targetUrl(lang);
     var name = document.createElement('span');
-    name.textContent = lang.name;
+    name.className = 'name';
+    var flag = flagFor(lang);
+    if (flag) name.appendChild(flag);
+    else if (look === 'flags') { // lingua senza bandiera: uno spazio uguale tiene allineati i nomi
+      var gap = document.createElement('span');
+      gap.style.cssText = 'width:20px;height:20px;flex:none';
+      name.appendChild(gap);
+    }
+    name.appendChild(document.createTextNode(lang.name));
     var code = document.createElement('span');
     code.className = 'code';
     code.textContent = lang.code;
@@ -153,21 +183,166 @@
   shadow.appendChild(style);
   shadow.appendChild(wrap);
 
-  // ---------- Posizione: un angolo per i computer, uno per i telefoni ----------
+  // ---------- Posizione ----------
+  // Di base un angolo fisso, uno per i computer e uno per i telefoni. Con una posizione personalizzata (cfg.placement)
+  // il bottone si inserisce accanto a un elemento del sito (es. il menu burger); se l'elemento non c'è o non si vede
+  // a quella larghezza, si usa l'angolo di riserva.
   var CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
-  var narrow = window.matchMedia ? window.matchMedia('(max-width: 640px)') : { matches: false };
+  var placement = cfg.placement || null;
+  var breakpoint = placement && placement.breakpoint ? placement.breakpoint : 640;
+  var narrow = window.matchMedia ? window.matchMedia('(max-width: ' + breakpoint + 'px)') : { matches: false };
+  var inlineNow = false;
 
   function cornerFor(device) {
-    var chosen = cfg.positions && cfg.positions[device];
+    var spec = placement && placement[device];
+    var chosen = spec && spec.corner || cfg.positions && cfg.positions[device];
     if (CORNERS.indexOf(chosen) === -1) chosen = CORNERS.indexOf(cfg.position) !== -1 ? cfg.position : null; // vecchie configurazioni
     return chosen || (device === 'mobile' ? 'bottom-right' : 'top-right');
   }
 
+  function usable(el) {
+    var r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.right <= 0 || r.left >= window.innerWidth) return false;
+    var cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none';
+  }
+
+  // L'elemento trovato si ricorda: dopo averlo messo nel contenitore un selettore come "header > button" non lo troverebbe più
+  var anchorCache = { selector: null, el: null };
+
+  function anchorFor(spec) {
+    if (!spec || !spec.selector) return null;
+    if (anchorCache.selector === spec.selector && anchorCache.el && document.documentElement.contains(anchorCache.el) && usable(anchorCache.el)) return anchorCache.el;
+    try {
+      var el = document.querySelector(spec.selector);
+      if (!el || holder.contains(el) || !usable(el)) return null;
+      anchorCache = { selector: spec.selector, el: el };
+      return el;
+    } catch (e) { return null; }
+  }
+
+  // In un layout flex o grid (tipico di un'intestazione) un fratello in più cambia la distribuzione dello spazio e il bottone
+  // può finire lontano dall'elemento. In quel caso i due si mettono in un contenitore che occupa il posto dell'elemento.
+  var group = null;
+
+  function unwrapGroup() {
+    if (!group) return;
+    var parent = group.parentNode;
+    if (parent) {
+      while (group.firstChild) {
+        var node = group.firstChild;
+        if (node === holder) group.removeChild(node);
+        else parent.insertBefore(node, group);
+      }
+      parent.removeChild(group);
+    }
+    group = null;
+  }
+
+  function nextToEachOther(el) {
+    var a = holder.getBoundingClientRect(), b = el.getBoundingClientRect();
+    var gapX = Math.max(b.left - a.right, a.left - b.right);
+    return gapX <= 24 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0;
+  }
+
+  function wrapTogether(el, where, before) {
+    var parent = el.parentNode;
+    var box = document.createElement('span');
+    box.setAttribute('data-st-group', '');
+    box.style.cssText = 'display:inline-flex;align-items:center;flex:none;';
+    parent.insertBefore(box, el);
+    if (where === 'after') { box.appendChild(el); box.appendChild(holder); }
+    else { box.appendChild(holder); box.appendChild(el); }
+    group = box;
+
+    // Se l'elemento si sposta troppo il layout non lo regge: si torna al bottone accanto, senza contenitore
+    var now = el.getBoundingClientRect();
+    var width = holder.getBoundingClientRect().width;
+    if (Math.abs(now.left - before.left) > width + 40 || Math.abs(now.top - before.top) > 20) {
+      unwrapGroup();
+      if (where === 'after') parent.insertBefore(holder, el.nextSibling);
+      else parent.insertBefore(holder, el);
+      return false;
+    }
+    return true;
+  }
+
+  function insertNextTo(el, where) {
+    if (where === 'prepend') { if (el.firstChild !== holder) el.insertBefore(holder, el.firstChild); return; }
+    if (where === 'append') { if (el.lastChild !== holder) el.appendChild(holder); return; }
+
+    var parent = el.parentNode;
+    var original = el.getBoundingClientRect(); // dov'è l'elemento prima che il bottone cambi il layout
+    if (where === 'after') { if (el.nextSibling !== holder) parent.insertBefore(holder, el.nextSibling); }
+    else if (el.previousSibling !== holder) parent.insertBefore(holder, el);
+
+    var display = getComputedStyle(parent).display;
+    if (/flex|grid/.test(display) && !nextToEachOther(el)) wrapTogether(el, where, original);
+  }
+
+  function showAs(display) {
+    label.textContent = display === 'code' ? current.code.toUpperCase() : baseText(current);
+    return (display === 'icon' ? ' d-icon' : '') + (look === 'codes' ? ' d-codes' : '');
+  }
+
   function applyPosition() {
-    wrap.className = 'wrap ' + cornerFor(narrow.matches ? 'mobile' : 'desktop') + (list.hidden ? '' : ' open');
+    var device = narrow.matches ? 'mobile' : 'desktop';
+    var spec = placement && placement[device];
+    var anchor = anchorFor(spec);
+    var open = list.hidden ? '' : ' open';
+
+    // Già al suo posto (anche dentro il contenitore): non si tocca niente
+    var settled = anchor && group && holder.parentNode === group && group.contains(anchor);
+    if (!settled) unwrapGroup();
+
+    if (anchor) {
+      inlineNow = true;
+      holder.style.cssText = 'display:inline-block;vertical-align:middle;margin:' + (spec.where === 'after' || spec.where === 'append' ? '0 0 0 8px' : '0 8px 0 0') + ';';
+      wrap.className = 'wrap inline' + showAs(spec.display) + open;
+      if (!settled) insertNextTo(anchor, spec.where); // dopo lo stile: la misura dello spazio dipende dalle dimensioni del bottone
+    } else {
+      inlineNow = false;
+      if (holder.parentNode !== document.body || document.body.lastChild !== holder) document.body.appendChild(holder);
+      holder.style.cssText = '';
+      wrap.className = 'wrap ' + cornerFor(device) + showAs('full') + open;
+    }
+    placeList();
+  }
+
+  // Con il bottone dentro la pagina il menu delle lingue è "fixed": non viene tagliato dai contenitori del sito
+  function placeList() {
+    if (!inlineNow || list.hidden) { list.style.cssText = ''; return; }
+    var r = trigger.getBoundingClientRect();
+    var h = list.offsetHeight || 200;
+    var below = r.bottom + 6 + h <= window.innerHeight || r.top < h + 6;
+    var top = below ? r.bottom + 6 : r.top - h - 6;
+    var side = r.left + r.width / 2 > window.innerWidth / 2 ? 'right:' + Math.max(8, window.innerWidth - r.right) + 'px' : 'left:' + Math.max(8, r.left) + 'px';
+    list.style.cssText = 'top:' + Math.max(8, Math.round(top)) + 'px;' + side + ';';
   }
 
   if (narrow.addEventListener) narrow.addEventListener('change', applyPosition);
+
+  // Il sito può costruire il suo menu dopo di noi o cambiare con la larghezza: si riprova a caricamento finito,
+  // quando la finestra cambia misura e, per qualche secondo, quando la pagina si modifica
+  function watchPlacement() {
+    if (!placement) return;
+    var timer = null;
+    var retry = function () { clearTimeout(timer); timer = setTimeout(applyPosition, 120); };
+    window.addEventListener('load', applyPosition);
+    window.addEventListener('resize', retry, { passive: true });
+    window.addEventListener('scroll', function () { if (inlineNow && !list.hidden) placeList(); }, { passive: true });
+    if (window.MutationObserver && document.body) {
+      var observer = new MutationObserver(function (records) {
+        // I movimenti del bottone stesso non contano
+        for (var i = 0; i < records.length; i++) {
+          var changed = Array.prototype.slice.call(records[i].addedNodes).concat(Array.prototype.slice.call(records[i].removedNodes));
+          if (changed.some(function (n) { return n !== holder; })) { retry(); return; }
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      setTimeout(function () { observer.disconnect(); }, 6000);
+    }
+  }
 
   // ---------- Stile: si veste come il sito ----------
   // Legge dalla pagina (stili calcolati e variabili CSS) colori, font e angoli, e li applica al bottone.
@@ -581,6 +756,7 @@
     list.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
     applyPosition();
+    placeList();
     // In alcuni contesti (per esempio la pagina dentro un iframe scalato) mostrare il menu riporta la pagina in cima: si rimette dov'era
     if (window.pageYOffset !== before) scrollInstant(before);
     if (open && focusSelected) {
@@ -611,6 +787,7 @@
   function mount() {
     document.body.appendChild(holder);
     applyPosition();
+    watchPlacement();
     watchSiteStyle();
 
     var saved = takeSavedScroll();

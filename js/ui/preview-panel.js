@@ -3,7 +3,13 @@ import { createPreviewStorage } from '../core/preview-storage.js';
 import { storage as settingsStorage } from '../services/storage.js';
 import { createDropdown } from './dropdown.js';
 
-const DEVICE_WIDTHS = { desktop: 1280, tablet: 820, mobile: 390 };
+// Dimensioni reali dei dispositivi (px CSS): l'anteprima ne rispetta le proporzioni
+const DEVICES = {
+  desktop: { w: 1280, h: 800 },
+  tablet: { w: 820, h: 1180 },
+  mobile: { w: 390, h: 844 },
+};
+const NARROW_SCREEN = window.matchMedia('(max-width: 640px)');
 const STAGE_PADDING = 12;
 const SMALL_SCREEN_PX = 700;
 
@@ -92,18 +98,32 @@ export function createPreviewPanel(els, { logger }) {
 
   // ---------- Scala dell'iframe: simula la larghezza dello schermo scelto ----------
   function layoutPane(pane) {
+    // L'altezza massima è quella decisa dal CSS: si toglie l'eventuale altezza impostata prima, si misura, poi si risistema
+    pane.stage.style.height = '';
     const availW = pane.stage.clientWidth - STAGE_PADDING * 2;
     const availH = pane.stage.clientHeight - STAGE_PADDING * 2;
     if (availW <= 0 || availH <= 0) return;
 
-    const deviceW = DEVICE_WIDTHS[state.device];
-    const scale = Math.min(1, availW / deviceW);
-
+    const { w: deviceW, h: deviceH } = DEVICES[state.device];
+    // Su telefono l'anteprima occupa tutta la larghezza disponibile; altrimenti il dispositivo
+    // viene ridotto per stare nel riquadro mantenendo le sue proporzioni.
+    if (NARROW_SCREEN.matches) {
+      const scale = Math.min(1, availW / deviceW);
+      pane.scaler.style.width = `${Math.round(deviceW * scale)}px`;
+      pane.scaler.style.height = `${availH}px`;
+      pane.viewport.style.width = `${deviceW}px`;
+      pane.viewport.style.height = `${availH / scale}px`;
+      pane.viewport.style.transform = `scale(${scale})`;
+      return;
+    }
+    const scale = Math.min(1, availW / deviceW, availH / deviceH);
     pane.scaler.style.width = `${Math.round(deviceW * scale)}px`;
-    pane.scaler.style.height = `${availH}px`;
+    pane.scaler.style.height = `${Math.round(deviceH * scale)}px`;
     pane.viewport.style.width = `${deviceW}px`;
-    pane.viewport.style.height = `${availH / scale}px`;
+    pane.viewport.style.height = `${deviceH}px`;
     pane.viewport.style.transform = `scale(${scale})`;
+    // Il riquadro prende l'altezza del dispositivo (niente vuoto sotto), tranne a schermo intero
+    if (!state.expanded) pane.stage.style.height = `${Math.round(deviceH * scale) + STAGE_PADDING * 2}px`;
   }
 
   const layout = () => allPanes.forEach(layoutPane);

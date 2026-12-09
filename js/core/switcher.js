@@ -1,5 +1,7 @@
 // Selettore lingue dentro le pagine del sito: file da esportare, inserimento nelle pagine e configurazione.
 
+import { MAX_PROMPT_LENGTH, normalizePlacement } from './placement.js';
+
 export const SWITCHER_DIR = '_translator/';
 export const SWITCHER_JS_PATH = `${SWITCHER_DIR}switcher.js`;
 export const SWITCHER_CONFIG_PATH = `${SWITCHER_DIR}config.js`;
@@ -21,30 +23,51 @@ export async function loadSwitcherSource() {
 
 export const isPageFile = (ext) => PAGE_EXTS.has(ext);
 
+// Aspetto del bottone: nome intero (Italiano), codice (IT) o bandiera + codice
+export const SWITCHER_LOOKS = ['names', 'codes', 'flags'];
+
 export const SWITCHER_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const DEFAULT_POSITIONS = { desktop: 'top-right', mobile: 'bottom-right' };
 
 // Impostazioni del bottone: un angolo per i computer, uno per i telefoni, e se adattarsi allo stile del sito.
+// In modalità "custom" la posizione l'ha descritta l'utente a parole (prompt) e il modello l'ha tradotta in una placement
+// (elemento del sito accanto a cui mettere il bottone). resolvedFor e signature dicono per quale testo e per quale sito
+// la placement è stata calcolata: se uno dei due cambia, va rifatta.
 // Accetta anche il vecchio formato { position: 'auto' | angolo } dei progetti già esportati.
 export function normalizeSwitcherSettings(raw) {
   const valid = (v) => SWITCHER_POSITIONS.includes(v);
   const legacy = valid(raw?.position) ? raw.position : null;
-  return {
+  const settings = {
     desktop: valid(raw?.desktop) ? raw.desktop : legacy ?? DEFAULT_POSITIONS.desktop,
     mobile: valid(raw?.mobile) ? raw.mobile : legacy ?? DEFAULT_POSITIONS.mobile,
     adapt: raw?.adapt !== false,
+    look: SWITCHER_LOOKS.includes(raw?.look) ? raw.look : 'names',
+    mode: raw?.mode === 'custom' ? 'custom' : 'corners',
   };
+  if (settings.mode === 'custom') {
+    settings.prompt = String(raw.prompt ?? '').trim().slice(0, MAX_PROMPT_LENGTH);
+    const placement = normalizePlacement(raw.placement);
+    if (placement) {
+      settings.placement = placement;
+      settings.resolvedFor = String(raw.resolvedFor ?? '');
+      settings.signature = String(raw.signature ?? '');
+    }
+  }
+  return settings;
 }
 
 // Configurazione letta dal selettore. Un file .js (non .json) si carica anche da file://
-export function buildConfigJs(manifest, settings) {
-  const { desktop, mobile, adapt } = normalizeSwitcherSettings(settings);
+export function buildConfigJs(manifest, settings, flags = {}) {
+  const { desktop, mobile, adapt, look, mode, placement } = normalizeSwitcherSettings(settings);
   const config = {
     sourceLanguage: manifest.sourceLanguage,
     languages: manifest.languages,
     positions: { desktop, mobile },
     adapt,
+    look,
   };
+  if (look === 'flags' && Object.keys(flags).length > 0) config.flags = flags;
+  if (mode === 'custom' && placement) config.placement = placement;
   const json = JSON.stringify(config, null, 2).replace(/</g, '\\u003c');
   return `/* Generato da SiteTranslator: elenco lingue per il selettore. */\nwindow.__ST_CONFIG__ = ${json};\n`;
 }

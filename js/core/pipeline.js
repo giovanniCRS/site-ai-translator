@@ -5,8 +5,10 @@ import { normalizePrefix } from '../utils/url.js';
 import { nativeName, resolveLangCode } from '../config/languages.js';
 import { MANIFEST_PATH, createManifest, languageDirs, serializeManifest, withLanguage } from './manifest.js';
 import { loadProject } from './project-layout.js';
+import { ensurePlacement } from './placement.js';
 import { SWITCHER_CONFIG_PATH, SWITCHER_JS_PATH, buildConfigJs, injectSwitcher, isPageFile, loadSwitcherSource, normalizeSwitcherSettings, stripSwitcher } from './switcher.js';
 import { injectHreflang, stripHreflang } from './hreflang.js';
+import { loadFlagData } from './flags.js';
 import { translateCode } from './code-translator.js';
 import { translateHtml } from './html-translator.js';
 
@@ -20,6 +22,17 @@ const textEntry = (relPath, text) => ({
 // Stessa entry con un altro percorso (usata per l'anteprima del progetto completo)
 const reroot = (entry, relPath) => ({ ...entry, relPath });
 
+// Errore leggibile al posto della risposta grezza di Groq
+function friendlyError(err) {
+  const msg = String(err?.message || err);
+  if (/HTTP 429/.test(msg)) return 'Groq continua a rifiutare le richieste perché il limite del tuo account è finito, anche dopo le attese. Riprova più tardi o cambia modello nelle impostazioni.';
+  if (/HTTP 401|HTTP 403/.test(msg)) return 'Groq non accetta la chiave API: controlla che sia giusta e attiva.';
+  if (/HTTP 413/.test(msg)) return 'Il blocco di testo era troppo grande per il modello.';
+  if (/HTTP 5\d\d/.test(msg)) return 'Groq ha avuto un problema temporaneo.';
+  if (/Failed to fetch|NetworkError/i.test(msg)) return 'Non riesco a raggiungere Groq: controlla la connessione.';
+  return msg;
+}
+
 const TRANSLATION_SPAN = 70; // % della barra globale riservata alla fase di traduzione
 const TRANSLATION_START = 15;
 
@@ -28,7 +41,7 @@ const TRANSLATION_START = 15;
  *
  * @param {object} params
  * @param {Array}  params.selectedFiles   file selezionati ({ file, relPath })
- * @param {object} params.options         { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang?, manifest?, outputMode?: 'folders'|'full', switcher? ({ desktop, mobile, adapt }: angolo del bottone per computer e telefono, adattamento allo stile), siteUrl? (indirizzo online del sito: abilita i tag hreflang) }
+ * @param {object} params.options         { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang?, manifest?, outputMode?: 'folders'|'full', switcher? ({ desktop, mobile, adapt, mode?: 'corners'|'custom', prompt?, placement? }: angolo del bottone per computer e telefono, adattamento allo stile, oppure posizione descritta a parole), siteUrl? (indirizzo online del sito: abilita i tag hreflang) }
  * @param {object} params.client          client Groq
  * @param {object} params.logger          logger (info/dim/warn/error/success/node)
  * @param {object} params.progress        progresso ({ update })
@@ -43,7 +56,7 @@ const TRANSLATION_START = 15;
  */
 export async function runTranslation({ selectedFiles, options, client: rawClient, logger, progress, control = null, carriedLanguageEntries = [] }) {
   const { apiKey, model, targetLang, langPrefix, wrapInPrefix, sourceLang, manifest: existingManifest, outputMode = 'folders', siteUrl = '' } = options;
-  const switcherSettings = normalizeSwitcherSettings(options.switcher);
+  let switcherSettings = normalizeSwitcherSettings(options.switcher);
 
   // Ogni chiamata API passa dal checkpoint (pausa) e porta il segnale di annullamento
   const client = control
@@ -57,7 +70,11 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
     : rawClient;
 
   // ---------- Fase 1: Scanner ----------
-  logger.node(`[Fase 1: Scanner] Analisi file del progetto (Modello: ${model})...`);
+  const status = (text) => logger.status?.(text);
+  const t0 = Date.now();
+  logger.node('Fase 1 di 3 · Analisi del progetto');
+  logger.info(`Leggo tutti i file e separo quelli da tradurre (HTML, JS, PHP) da quelli che si copiano così come sono. Modello scelto: ${model}.`);
+  status('Analizzo il progetto…');
   progress.update({ percent: 5, stage: 'scanner', label: 'Analisi file in corso...', subPercent: 0, subLabel: 'Preparazione' });
 
   const loaded = await loadProject(selectedFiles, logger);
@@ -79,7 +96,13 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
     else toCopy.push(entry);
   }
 
-  logger.info(`Trovati ${toTranslate.length} file da tradurre e ${toCopy.length} asset statici da copiare.`);
+  const countOf = (...exts) => toTranslate.filter((f) => exts.includes(f.ext)).length;
+  const kinds = [
+    [countOf('.html', '.htm'), 'pagine HTML'],
+    [countOf('.js'), 'file JS'],
+    [countOf('.php'), 'file PHP'],
+  ].filter(([n]) => n > 0).map(([n, name]) => `${n} ${name}`).join(', ');
+  logger.success(`Analisi conclusa: ${toTranslate.length} file da tradurre${kinds ? ` (${kinds})` : ''} e ${toCopy.length} da copiare senza modifiche (immagini, CSS, font, ecc.).`);
   progress.update({
     percent: 15,
     stage: 'scanner',
@@ -89,7 +112,8 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
   });
 
   // ---------- Fase 2: Translator ----------
-  logger.node(`[Fase 2: Translator] Avvio traduzione verso ${targetLang}...`);
+  logger.node(`Fase 2 di 3 · Traduzione in ${targetLang}`);
+  logger.info('Ogni pagina viene divisa in piccoli gruppi di testi, che mando a Groq uno alla volta. Tag, link e codice restano uguali: cambio solo i testi che vede il visitatore.');
 
   const normalizedPrefix = normalizePrefix(langPrefix);
   const outRoot = wrapInPrefix && normalizedPrefix !== '/' ? normalizedPrefix.slice(1) : '';
@@ -100,6 +124,10 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
   const full = outputMode === 'full' && Boolean(outRoot);
   if (outputMode === 'full' && !outRoot) logger.warn('Il progetto completo richiede una cartella per lingua: esporto solo la cartella tradotta.');
   const switcherSource = full ? await loadSwitcherSource() : null;
+  if (full && switcherSettings.mode === 'custom' && switcherSettings.prompt) {
+    status('Cerco il punto giusto per il bottone delle lingue…');
+    switcherSettings = await ensurePlacement(switcherSettings, entries, { client, apiKey, model, logger });
+  }
   const injection = { injected: 0, missing: [], partials: [], hreflang: 0, noHead: [] };
 
   // Elenco lingue del progetto (con la nuova lingua): serve solo se ogni lingua ha la sua cartella
@@ -195,7 +223,10 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
 
     const label = `Traduzione (${idx + 1}/${toTranslate.length}): ${file.relPath}`;
 
-    logger.info(`Elaborazione (${idx + 1}/${toTranslate.length}): ${file.relPath}`);
+    const kind = file.ext === '.js' ? 'Script' : file.ext === '.php' ? 'File PHP' : 'Pagina';
+    const startedAt = Date.now();
+    logger.info(`${kind} ${idx + 1} di ${toTranslate.length}: ${file.relPath}`);
+    status(`Traduco ${file.relPath} (${idx + 1} di ${toTranslate.length})`);
     progress.update({
       percent: TRANSLATION_START + Math.round((idx / total) * TRANSLATION_SPAN),
       stage: 'translator',
@@ -211,7 +242,7 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
         stage: 'translator',
         label,
         subPercent: Math.round(fraction * 100),
-        subLabel: `Batch / Blocco ${step} di ${steps}`,
+        subLabel: `Parte ${step} di ${steps}`,
       });
     };
 
@@ -228,14 +259,14 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
       siteAdd(outRoot + file.relPath, finalText);
       outputFiles.push(textEntry(file.relPath, translated)); // l'anteprima mostra la pagina senza selettore
       stats.translated++;
-      logger.success(`Completato: ${file.relPath}`);
+      logger.success(`Tradotto: ${file.relPath} (${Math.max(1, Math.round((Date.now() - startedAt) / 1000))} s).`);
     } catch (err) {
       if (control?.isCancelled) {
         cancelled = true;
         break;
       }
       stats.failed++;
-      logger.error(`Errore su ${file.relPath}: ${err.message}`);
+      logger.error(`${file.relPath}: non sono riuscito a tradurlo. ${friendlyError(err)} Nello ZIP metto il file originale.`);
       archive.add(file.relPath, await file.getBlob()); // fallback: copia l'originale
       siteAdd(outRoot + file.relPath, file);
       outputFiles.push(file);
@@ -244,12 +275,19 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
 
   // Terminata dall'utente: si scarta tutto, nessun archivio
   if (cancelled) {
+    status('');
     logger.warn('Traduzione annullata: nessun file viene prodotto.');
     return { blob: null, files: [], stats, cancelled: true, manifest: null, site: null };
   }
 
   // ---------- Fase 3: Saver ----------
-  logger.node('[Fase 3: Saver] Copia asset e generazione archivio ZIP...');
+  logger.node('Fase 3 di 3 · Esportazione');
+  const steps = [];
+  if (toCopy.length) steps.push(`copio i ${toCopy.length} file che non si traducono`);
+  if (full) steps.push('ricostruisco il sito originale con il selettore delle lingue');
+  steps.push('preparo lo ZIP');
+  logger.info(`Ora ${steps.join(', ')}.`);
+  status('Preparo lo ZIP…');
   progress.update({ percent: 90, stage: 'saver', label: 'Compressione archivio ZIP...', subPercent: 50, subLabel: 'Aggiunta asset...' });
 
   for (const asset of toCopy) {
@@ -294,7 +332,14 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
       }
     }
 
-    const configJs = buildConfigJs(manifest, switcherSettings);
+    let flags = {};
+    if (switcherSettings.look === 'flags') {
+      const codes = [manifest.sourceLanguage.code, ...manifest.languages.map((l) => l.code)];
+      const loaded = await loadFlagData(codes);
+      flags = loaded.flags;
+      if (loaded.missing.length > 0) logger.warn(`Nessuna bandiera per ${loaded.missing.map((c) => c.toUpperCase()).join(', ')}: nel selettore queste lingue mostrano il globo.`);
+    }
+    const configJs = buildConfigJs(manifest, switcherSettings, flags);
     archive.addAtRoot(SWITCHER_JS_PATH, switcherSource);
     archive.addAtRoot(SWITCHER_CONFIG_PATH, configJs);
     siteAdd(SWITCHER_JS_PATH, switcherSource);
@@ -318,6 +363,8 @@ export async function runTranslation({ selectedFiles, options, client: rawClient
   }
 
   const blob = await archive.generate();
+  status('');
+  logger.success(`ZIP pronto (${(blob.size / 1024 / 1024 >= 1 ? `${(blob.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(blob.size / 1024))} KB`)}) in ${Math.max(1, Math.round((Date.now() - t0) / 1000))} s: ${stats.translated} tradotti, ${stats.failed} con errori.`);
   const site = siteFiles && manifest ? { files: siteFiles, dirs: languageDirs(manifest) } : null;
   return { blob, files: outputFiles, stats, cancelled, manifest, site };
 }

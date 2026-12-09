@@ -1,8 +1,23 @@
-// Logger che scrive nel terminale della UI. Il core dipende solo dall'interfaccia
-// { info, dim, warn, error, success, node }, non dal DOM.
+// Logger che scrive nel terminale della UI e tiene aggiornata la riga di stato (cosa sta facendo ora, con rotellina).
+// Il core dipende solo dall'interfaccia { info, dim, warn, error, success, node } più, facoltativi, status e wait:
+// chi non li ha (per esempio i test) funziona lo stesso.
 
-export function createLogger({ terminalBody, errBadge }) {
+const formatClock = (seconds) => {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+export function createLogger({ terminalBody, errBadge, consoleDot, consoleDrawer, liveStatus, liveStatusText }) {
   let errorCount = 0;
+  let unseen = 0; // errori e avvisi arrivati mentre il terminale era chiuso
+
+  const isOpen = () => consoleDrawer?.classList.contains('open');
+
+  function setDot() {
+    if (!consoleDot) return;
+    consoleDot.hidden = unseen === 0;
+    consoleDot.textContent = unseen > 9 ? '9+' : String(unseen);
+  }
 
   function write(level, message) {
     const line = document.createElement('div');
@@ -21,12 +36,59 @@ export function createLogger({ terminalBody, errBadge }) {
       errBadge.textContent = `${errorCount} ${errorCount === 1 ? 'errore' : 'errori'}`;
       errBadge.style.display = 'inline-block';
     }
+    if ((level === 'error' || level === 'warn') && !isOpen()) { unseen++; setDot(); }
+    return line;
   }
 
   function clear() {
     terminalBody.innerHTML = '';
     errorCount = 0;
     errBadge.style.display = 'none';
+    unseen = 0;
+    setDot();
+  }
+
+  // ---------- Riga di stato: cosa sta facendo ora ----------
+  let activity = ''; // l'ultima attività (non di attesa), a cui si torna quando un'attesa finisce
+
+  function status(text, { waiting = false } = {}) {
+    if (!liveStatus) return;
+    if (!waiting) activity = text || '';
+    if (!text) { liveStatus.hidden = true; return; }
+    liveStatus.hidden = false;
+    liveStatus.classList.toggle('waiting', waiting);
+    liveStatusText.textContent = text;
+  }
+
+  // ---------- Attesa: conto alla rovescia nel terminale e nella riga di stato ----------
+  // Restituisce una funzione da chiamare quando l'attesa finisce (anche se interrotta).
+  function wait({ seconds, title, short = title, detail = '' }) {
+    const started = Date.now();
+    const line = write('wait', '');
+    const spinner = document.createElement('span');
+    spinner.className = 'spinner small';
+    spinner.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    line.append(spinner, text);
+
+    const render = () => {
+      const left = Math.max(0, seconds - (Date.now() - started) / 1000);
+      text.textContent = ` ${title}. Riprendo da solo tra ${formatClock(left)}.${detail ? ` ${detail}` : ''}`;
+      status(`${short} · riprendo tra ${formatClock(left)}`, { waiting: true });
+    };
+    render();
+    const timer = setInterval(render, 500);
+
+    return (outcome = 'Ripreso') => {
+      clearInterval(timer);
+      const total = (Date.now() - started) / 1000;
+      const when = document.createElement('span');
+      when.className = 'log-time';
+      when.textContent = new Date().toLocaleTimeString('it-IT');
+      line.className = 'log-line log-dim';
+      line.replaceChildren(when, document.createTextNode(outcome === 'Ripreso' ? `Pausa per il limite di Groq finita dopo ${formatClock(total)}: la traduzione riprende.` : `${outcome} dopo ${formatClock(total)}.`));
+      status(activity);
+    };
   }
 
   return {
@@ -36,6 +98,9 @@ export function createLogger({ terminalBody, errBadge }) {
     error: (msg) => write('error', msg),
     success: (msg) => write('success', msg),
     node: (msg) => write('node', msg),
+    status,
+    wait,
+    markSeen() { unseen = 0; setDot(); },
     clear,
   };
 }

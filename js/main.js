@@ -3,6 +3,7 @@
 import { createPreviewSource } from './core/preview-source.js';
 import { summarizeProject } from './core/project-summary.js';
 import { runTranslation } from './core/pipeline.js';
+import { resolvePlacement } from './core/placement.js';
 import { createRunControl } from './core/run-control.js';
 import { createGroqClient } from './services/groq-client.js';
 import { storage } from './services/storage.js';
@@ -22,6 +23,7 @@ import { initSidebarDrawer } from './ui/sidebar-drawer.js';
 import { createTimer, formatDuration } from './ui/timer.js';
 import { initThemeToggle } from './ui/theme-toggle.js';
 import { normalizePrefix } from './utils/url.js';
+import { MOBILE_BREAKPOINT_PX } from './config/constants.js';
 
 const logger = createLogger(els);
 const progress = createProgress(els);
@@ -42,7 +44,8 @@ initConsoleDock(els, logger);
 let selectedFiles = [];
 let manifest = null; // elenco lingue del progetto (se già multilingua o dopo una traduzione)
 let projectLabel = '';
-let carriedLanguageEntries = []; // cartelle lingua prodotte in questa sessione: nel run successivo restano nello ZIP
+let carriedLanguageEntries = [];
+let loadedEntries = []; // file del sito originale caricato: servono a misurare la pagina per la posizione del selettore // cartelle lingua prodotte in questa sessione: nel run successivo restano nello ZIP
 
 initDropzone(els, {
   async onSelect(files, label) {
@@ -52,6 +55,7 @@ initDropzone(els, {
       const summary = await summarizeProject(files);
       selectedFiles = files;
       projectLabel = label;
+      loadedEntries = summary.entries;
       carriedLanguageEntries = [];
       els.startBtn.disabled = false;
       download.hide();
@@ -73,7 +77,7 @@ initDropzone(els, {
       await layout.enterProjectMode(() => {
         projectSummary.show(label, summary);
         preview.setOriginal(createPreviewSource(summary.entries));
-      });
+      }, { collapseSidebar: true });
 
       if (summary.html + summary.js + summary.php === 0) {
         logger.warn('Nessun file traducibile (HTML, JS, PHP) trovato: verrà copiato tutto senza modifiche.');
@@ -96,6 +100,40 @@ function setRunning(running) {
   els.pauseLabel.textContent = 'Pausa';
 }
 
+// "Prova la posizione": misura la pagina iniziale e chiede al modello dove mettere il bottone, senza tradurre niente
+output.onTryPlacement(async () => {
+  const apiKey = settings.getApiKey();
+  const prompt = output.getPlacementPrompt();
+  if (!apiKey) {
+    output.setPlacementError('Inserisci prima la tua Groq API Key nelle impostazioni (icona ingranaggio).');
+    return;
+  }
+  if (loadedEntries.length === 0) {
+    output.setPlacementError('Carica prima un progetto: serve la pagina iniziale del sito per misurarla.');
+    return;
+  }
+  if (!prompt) {
+    output.setPlacementError('Scrivi dove vuoi il bottone, per esempio "a sinistra del menu burger".');
+    output.focusPlacementPrompt();
+    return;
+  }
+
+  output.setPlacementBusy(true);
+  try {
+    const result = await resolvePlacement({ prompt, entries: loadedEntries, client, apiKey, model: settings.getModel(), logger });
+    output.setPlacementResult(result);
+    logger.success(`Posizione del selettore scelta. ${result.lines.join(' · ')}${result.note ? ` — ${result.note}` : ''}`);
+    for (const [device, c] of Object.entries(result.coverage)) {
+      if (c.found < c.total) logger.warn(`${device === 'desktop' ? 'Computer' : 'Telefono'}: l'elemento scelto c'è in ${c.found} pagine su ${c.total}. Nelle altre il bottone sta nell'angolo di riserva.`);
+    }
+  } catch (err) {
+    output.setPlacementError(`Non ci sono riuscito: ${err.message}`);
+    logger.error(`Posizione del selettore: ${err.message}`);
+  } finally {
+    output.setPlacementBusy(false);
+  }
+});
+
 els.pauseBtn.addEventListener('click', () => {
   if (!control) return;
   if (control.isPaused) control.resume();
@@ -113,7 +151,6 @@ els.stopBtn.addEventListener('click', () => {
 els.addLangBtn.addEventListener('click', () => {
   if (!manifest) return;
   language.setManifest(manifest);
-  language.suggestNext(manifest.languages.map((l) => l.code));
 
   els.addLangBtn.hidden = true;
   download.hide();
@@ -122,7 +159,8 @@ els.addLangBtn.addEventListener('click', () => {
   els.startBtn.disabled = false;
 
   drawer.expand();
-  els.langPreset.focus();
+  language.startAnother(manifest.languages.map((l) => l.code)); // dopo drawer.expand(): questo sposta il focus
+  els.targetLang.select();
 });
 
 els.startBtn.addEventListener('click', async () => {
@@ -134,6 +172,13 @@ els.startBtn.addEventListener('click', async () => {
     return;
   }
   if (selectedFiles.length === 0) return;
+
+  if (!els.langPrefix.value.trim()) {
+    logger.error('Scrivi il prefisso URL della nuova lingua (es. /es/): è il nome della cartella in cui finirà.');
+    drawer.expand();
+    els.langPrefix.focus();
+    return;
+  }
 
   const outputConfig = output.getConfig();
   if (outputConfig.siteUrlInvalid) {

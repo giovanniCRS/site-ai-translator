@@ -24,5 +24,5 @@ export async function loadProject(selectedFiles, logger) {
   const entries = all.filter((e) => !e.relPath.startsWith(MANIFEST_DIR) && !inLanguageDir(e));
   const languageEntries = all.filter(inLanguageDir);
 
-  return { entries, languageEntries, manifest, ignored: all.length - entries.length };
+  return { entries, languageEntries, manifest, ignored: all.length - entries.length, all };
 }

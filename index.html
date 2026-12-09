@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="it" data-theme="dark">
+<html lang="it" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark light" />
-  <meta name="theme-color" content="#14161c" />
+  <meta name="theme-color" content="#f5f5f7" />
+  <link rel="icon" href="favicon.svg?v=20261208i" type="image/svg+xml" />
+  <link rel="icon" href="favicon-32.png?v=20261208i" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261208i" />
   <title>SiteTranslator — Studio</title>
 
   <!-- Applica il tema salvato prima del rendering per evitare il flash -->
@@ -19,16 +22,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/tokens.css?v=20261207b" />
-  <link rel="stylesheet" href="css/base.css?v=20261207b" />
-  <link rel="stylesheet" href="css/forms.css?v=20261207b" />
-  <link rel="stylesheet" href="css/sidebar.css?v=20261207b" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261207b" />
-  <link rel="stylesheet" href="css/preview.css?v=20261207b" />
-  <link rel="stylesheet" href="css/console.css?v=20261207b" />
-  <link rel="stylesheet" href="css/dialog.css?v=20261207b" />
-  <link rel="stylesheet" href="css/layout.css?v=20261207b" />
-  <link rel="stylesheet" href="css/responsive.css?v=20261207b" />
+  <link rel="stylesheet" href="css/tokens.css?v=20261208i" />
+  <link rel="stylesheet" href="css/base.css?v=20261208i" />
+  <link rel="stylesheet" href="css/forms.css?v=20261208i" />
+  <link rel="stylesheet" href="css/sidebar.css?v=20261208i" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261208i" />
+  <link rel="stylesheet" href="css/preview.css?v=20261208i" />
+  <link rel="stylesheet" href="css/console.css?v=20261208i" />
+  <link rel="stylesheet" href="css/dialog.css?v=20261208i" />
+  <link rel="stylesheet" href="css/layout.css?v=20261208i" />
+  <link rel="stylesheet" href="css/responsive.css?v=20261208i" />
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
@@ -39,13 +42,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Configurazione">
      <div class="sidebar-inner">
       <div class="sidebar-head">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9M7.5 4v2"/><path d="M5 6c.6 3.2 2.6 5.6 5.5 7M10.5 6c-.7 3.4-3 6.1-6.5 7.6"/><path d="m13.5 20 3.8-9 3.7 9M14.9 17h4.8"/></svg></div>
-          <div>
-            <div class="brand-title">SiteTranslator</div>
-            <div class="brand-sub">100% locale nel browser</div>
-          </div>
-        </div>
+        <div class="logo"><span class="logo-dot" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9M7.5 4v2"/><path d="M5 6c.6 3.2 2.6 5.6 5.5 7M10.5 6c-.7 3.4-3 6.1-6.5 7.6"/><path d="m13.5 20 3.8-9 3.7 9M14.9 17h4.8"/></svg></span><span class="logo-name">SiteTranslator</span></div>
         <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="Nascondi la barra laterale" title="Nascondi la barra laterale">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/></svg>
         </button>
@@ -135,10 +132,26 @@
           </label>
         </div>
 
+        <fieldset class="pos-picker" id="lookPicker">
+          <legend>Aspetto del bottone lingua</legend>
+          <div class="segmented pos-mode" id="lookMode" role="group" aria-label="Come mostrare le lingue">
+            <button type="button" data-look="names" aria-pressed="true">Nome</button>
+            <button type="button" data-look="codes" aria-pressed="false">IT, EN</button>
+            <button type="button" data-look="flags" aria-pressed="false">Bandiere</button>
+          </div>
+          <div class="look-preview" id="lookPreview" aria-hidden="true"></div>
+          <p class="hint-text" id="lookNote">Il nome intero, scritto nella sua lingua: Italiano, English.</p>
+        </fieldset>
+
         <fieldset class="pos-picker" id="positionPicker">
           <legend>Posizione del bottone lingua</legend>
 
-          <div class="pos-devices">
+          <div class="segmented pos-mode" id="posMode" role="group" aria-label="Come scegliere la posizione">
+            <button type="button" data-pos-mode="corners" aria-pressed="true">Scelgo un angolo</button>
+            <button type="button" data-pos-mode="custom" aria-pressed="false">La descrivo a parole</button>
+          </div>
+
+          <div class="pos-devices" id="posCorners">
             <div class="pos-device">
               <div class="pos-mock desktop">
                 <label class="pos-corner tl" title="In alto a sinistra"><input type="radio" name="switcherPosDesktop" value="top-left" aria-label="Computer: in alto a sinistra" /><span class="pos-pill"></span></label>
@@ -160,6 +173,16 @@
               </div>
               <span class="pos-caption">Telefono</span>
             </div>
+          </div>
+
+          <div class="field pos-custom" id="posCustom" hidden>
+            <label for="placementPrompt">Dove lo vuoi</label>
+            <textarea id="placementPrompt" rows="4" maxlength="600" spellcheck="true" placeholder="Esempio: a sinistra del menu burger, sia su computer che su telefono. Oppure: su computer in alto a destra, su telefono accanto al burger."></textarea>
+            <div class="pos-try">
+              <button type="button" class="btn-subtle" id="placementTry">Prova la posizione</button>
+              <span class="spinner small" id="placementSpin" hidden aria-hidden="true"></span>
+            </div>
+            <p class="field-note" id="placementNote" aria-live="polite">Il programma guarda la pagina iniziale del sito, a larghezza computer e telefono, e chiede a Groq dove sta quello che descrivi. Costa una piccola richiesta. Se non trova il punto usa un angolo.</p>
           </div>
 
           <label class="check-row" for="switcherAdapt">
@@ -191,11 +214,9 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m14 10 2 2-2 2"/></svg>
           </button>
 
-          <div class="topbar-brand">
-            <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9M7.5 4v2"/><path d="M5 6c.6 3.2 2.6 5.6 5.5 7M10.5 6c-.7 3.4-3 6.1-6.5 7.6"/><path d="m13.5 20 3.8-9 3.7 9M14.9 17h4.8"/></svg></div>
-            <span>SiteTranslator</span>
-          </div>
-          </div>
+          <div class="topbar-brand"><div class="logo"><span class="logo-dot" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9M7.5 4v2"/><path d="M5 6c.6 3.2 2.6 5.6 5.5 7M10.5 6c-.7 3.4-3 6.1-6.5 7.6"/><path d="m13.5 20 3.8-9 3.7 9M14.9 17h4.8"/></svg></span><span class="logo-name">SiteTranslator</span></div></div>
+
+                    </div>
 
           <ol class="stepper" aria-label="Fasi di traduzione">
             <li class="step-item" id="step-scanner"><span class="step-badge">1</span><span class="step-label">Analisi progetto</span></li>
@@ -206,6 +227,10 @@
           </ol>
 
           <div class="topbar-right">
+          <button type="button" class="icon-btn console-btn" id="consoleBtn" aria-label="Apri il terminale" aria-controls="consoleDrawer" aria-expanded="false" title="Terminale: tutto quello che sta facendo il programma">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <span class="console-dot" id="consoleDot" hidden></span>
+          </button>
           <button type="button" class="icon-btn theme-btn" id="themeBtn" aria-label="Passa al tema chiaro">
             <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"/>
@@ -303,6 +328,12 @@
               </div>
             </div>
 
+            <div class="live-status" id="liveStatus" hidden>
+              <span class="spinner" id="liveSpinner" aria-hidden="true"></span>
+              <span class="live-text" id="liveStatusText" role="status" aria-live="polite"></span>
+              <button type="button" class="link-btn" id="openConsoleBtn">Dettagli</button>
+            </div>
+
             <div class="timer-row" role="timer" aria-live="off">
               <span class="timer-label" id="timerLabel">Tempo trascorso</span>
               <span class="timer-value" id="timerValue">00:00</span>
@@ -398,30 +429,31 @@
             </section>
           </div>
         </section>
+
        </div>
       </div>
 
-      <!-- Terminale -->
-      <section class="console-dock" id="consoleDrawer" aria-label="Terminale">
-        <div class="resizer" id="resizer" title="Trascina per ridimensionare"></div>
-        <div class="console-bar">
-          <div class="console-label">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
-            </svg>
-            <span>Terminale</span>
-            <span class="err-pill" id="errBadge">0 errori</span>
-          </div>
-          <div class="console-btns">
-            <button type="button" class="mini-btn" id="clearTermBtn">Pulisci</button>
-            <button type="button" class="mini-btn" id="toggleConsoleBtn">Riduci</button>
-          </div>
-        </div>
-        <div class="console-body" id="terminalBody" role="log" aria-live="polite">
-          <div class="log-line log-dim"><span class="log-time">--:--:--</span>Pronto. Inserisci la tua Groq API Key nelle impostazioni e trascina un progetto.</div>
-        </div>
-      </section>
     </main>
+
+    <!-- Terminale: pannello a destra, chiuso finché non lo apri (pulsante in alto o "Dettagli") -->
+    <aside class="console-panel" id="consoleDrawer" aria-label="Terminale" aria-hidden="true">
+      <div class="console-bar">
+        <div class="console-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+          </svg>
+          <span>Terminale</span>
+          <span class="err-pill" id="errBadge">0 errori</span>
+        </div>
+        <div class="console-btns">
+          <button type="button" class="mini-btn" id="clearTermBtn">Pulisci</button>
+          <button type="button" class="mini-btn" id="closeConsoleBtn">Chiudi</button>
+        </div>
+      </div>
+      <div class="console-body" id="terminalBody" role="log" aria-live="off">
+        <div class="log-line log-dim"><span class="log-time">--:--:--</span>Pronto. Inserisci la tua Groq API Key nelle impostazioni e trascina un progetto.</div>
+      </div>
+    </aside>
   </div>
 
   <!-- Impostazioni motore AI -->
@@ -487,6 +519,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/main.js?v=20261207b"></script>
+  <script type="module" src="js/main.js?v=20261208i"></script>
 </body>
 </html>

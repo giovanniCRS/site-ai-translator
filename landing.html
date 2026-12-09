@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="favicon.svg?v=20261208i" type="image/svg+xml" />
+  <link rel="icon" href="favicon-32.png?v=20261208i" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261208i" />
+  <title>SiteTranslator — Il tuo sito, in ogni lingua</title>
+  <meta name="description" content="Traduci un intero sito con l'intelligenza artificiale, direttamente nel browser. Nessun server, nessun account: usi la tua chiave Groq." />
+  <script>
+    /* Tema: quello scelto nello studio, altrimenti quello del sistema. Classe "js" per attivare le animazioni. */
+    (function () {
+      var d = document.documentElement; d.classList.add('js');
+      try {
+        var t = localStorage.getItem('st_theme');
+        if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="css/landing.css?v=20261208i" />
+</head>
+<body>
+
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a class="nav-brand" href="landing.html" aria-label="SiteTranslator, inizio pagina">
+        <span class="mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9M7.5 4v2"/><path d="M5 6c.6 3.2 2.6 5.6 5.5 7M10.5 6c-.7 3.4-3 6.1-6.5 7.6"/><path d="m13.5 20 3.8-9 3.7 9M14.9 17h4.8"/></svg></span>
+        <span class="nav-name">SiteTranslator</span>
+      </a>
+      <nav class="nav-links" aria-label="Sezioni">
+        <a href="#come-funziona">Come funziona</a>
+        <a href="#funzioni">Funzioni</a>
+        <a href="#inizia">Inizia</a>
+      </nav>
+      <a class="btn btn-sm" href="index.html">Apri lo studio</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap center">
+        <h1 class="reveal">Il tuo sito,<br />in ogni lingua.</h1>
+        <p class="lead reveal">Traduci un intero sito con l’intelligenza artificiale, direttamente nel browser. Nessun server. Nessun account.</p>
+        <div class="cta-row reveal">
+          <a class="btn" href="index.html">Apri lo studio</a>
+          <a class="link" href="#come-funziona">Scopri come funziona <span class="chev" aria-hidden="true">›</span></a>
+        </div>
+      </div>
+
+      <div class="stage reveal-zoom" aria-hidden="true">
+        <div class="window">
+          <div class="window-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="window-title">SiteTranslator</span>
+            <span class="window-pill">Italiano → English</span>
+          </div>
+          <div class="panes">
+            <div class="pane">
+              <span class="pane-label">Originale</span>
+              <div class="site">
+                <div class="site-nav"><b>Forno Rossi</b><span>Home</span><span>Chi siamo</span><span>Contatti</span></div>
+                <h3>Pane fresco, ogni mattina.</h3>
+                <p>Impastiamo a mano dal 1962, con lievito madre e farine macinate a pietra.</p>
+                <i class="sk w80"></i><i class="sk w60"></i>
+              </div>
+            </div>
+            <div class="pane">
+              <span class="pane-label">Tradotto</span>
+              <div class="site">
+                <div class="site-nav"><b>Forno Rossi</b><span>Home</span><span>About us</span><span>Contact</span></div>
+                <h3>Fresh bread, every morning.</h3>
+                <p>We knead by hand since 1962, with sourdough and stone-ground flour.</p>
+                <i class="sk w80"></i><i class="sk w60"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Come funziona -->
+    <section class="section" id="come-funziona">
+      <div class="wrap center">
+        <h2 class="reveal">Dal tuo sito al mondo,<br />in tre passaggi.</h2>
+        <p class="lead reveal">Trascini una cartella. Scegli la lingua. Scarichi il risultato.</p>
+        <ol class="steps">
+          <li class="reveal">
+            <span class="step-n" aria-hidden="true">1</span>
+            <h3>Carica</h3>
+            <p>Trascina la cartella del sito o un archivio ZIP. Resta sul tuo computer.</p>
+          </li>
+          <li class="reveal">
+            <span class="step-n" aria-hidden="true">2</span>
+            <h3>Traduci</h3>
+            <p>Testi, menu, titoli e pulsanti vengono tradotti. Tag, link e codice restano intatti.</p>
+          </li>
+          <li class="reveal">
+            <span class="step-n" aria-hidden="true">3</span>
+            <h3>Scarica</h3>
+            <p>Ricevi il sito completo, con una cartella per lingua e il selettore già inserito.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Bento -->
+    <section class="section alt" id="funzioni">
+      <div class="wrap">
+        <div class="center head">
+          <h2 class="reveal">Tutto quello che serve.<br />Nient’altro.</h2>
+          <p class="lead reveal">Pensato per chi pubblica su un hosting qualsiasi o lavora in locale.</p>
+        </div>
+
+        <div class="bento">
+          <article class="card c-4 tall reveal">
+            <h3>Resta tutto<br />sul tuo computer.</h3>
+            <p>Il sito viene letto ed elaborato nel browser. I tuoi file non passano da nessun server: all’intelligenza artificiale arrivano solo i testi da tradurre.</p>
+            <div class="viz viz-privacy" aria-hidden="true">
+              <span class="chip">index.html</span><span class="chip">about.html</span><span class="chip">contatti.html</span><span class="chip">style.css</span>
+            </div>
+          </article>
+
+          <article class="card c-2 reveal">
+            <h3>La tua chiave.</h3>
+            <p>Usi il tuo account Groq. La chiave resta salvata solo nel tuo browser.</p>
+          </article>
+
+          <article class="card c-2 reveal">
+            <h3>Cambio lingua incluso.</h3>
+            <p>Un selettore elegante, già nel sito. Chi cambia lingua ritrova la stessa pagina, allo stesso punto.</p>
+            <div class="viz" aria-hidden="true"><span class="switcher">Italiano <i>⌄</i></span></div>
+          </article>
+
+          <article class="card c-2 reveal">
+            <h3>Anteprima affiancata.</h3>
+            <p>Originale e tradotto scorrono insieme, riga per riga, anche quando la lunghezza cambia.</p>
+          </article>
+
+          <article class="card c-2 reveal">
+            <h3>Il selettore dove vuoi.</h3>
+            <p>Scegli un angolo, oppure descrivi la posizione a parole: «a sinistra del menu, anche su telefono».</p>
+          </article>
+
+          <article class="card c-6 reveal">
+            <h3>Pubblichi dove vuoi.</h3>
+            <p>Il risultato è un normale sito statico. Caricalo sul tuo hosting o aprilo in locale con l’editor che preferisci.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chiusura -->
+    <section class="section closing" id="inizia">
+      <div class="wrap center">
+        <h2 class="reveal">Inizia in un minuto.</h2>
+        <p class="lead reveal">Gratuito e open source. Ti serve solo una chiave Groq.</p>
+        <div class="cta-row reveal">
+          <a class="btn" href="index.html">Apri lo studio</a>
+          <a class="link" href="https://github.com/giovanniCRS/site-ai-translator" rel="noopener">Vedi il codice su GitHub <span class="chev" aria-hidden="true">›</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <span>SiteTranslator · Licenza MIT</span>
+      <span>Tutto viene elaborato nel tuo browser.</span>
+    </div>
+  </footer>
+
+  <script src="js/landing.js?v=20261208i"></script>
+</body>
+</html>

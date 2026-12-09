@@ -53,14 +53,14 @@ export function createLayoutController({ workScroll, workLayout, dropzone, contr
     /**
      * @param {() => void} reveal  mostra riepilogo e anteprima (chiamata nel momento del riassetto)
      */
-    async enterProjectMode(reveal) {
+    async enterProjectMode(reveal, { collapseSidebar = true } = {}) {
       if (inProject || entering) {
         reveal();
         return;
       }
       entering = true;
 
-      await drawer.collapse();
+      if (collapseSidebar) await drawer.collapse();
 
       const sideBySide = (() => {
         workLayout.classList.add('side-by-side');

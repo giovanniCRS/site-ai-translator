@@ -97,10 +97,13 @@ export async function translateHtml(htmlContent, relPath, ctx) {
   rewriteInternalLinks(doc, relPath, normalizedPrefix);
 
   const items = collectItems(doc);
-  if (items.length === 0) return serializeHtmlDoc(doc, htmlContent);
+  if (items.length === 0) {
+    logger.info(`${relPath}: nessun testo da tradurre, la lascio com'è (aggiorno solo i link).`);
+    return serializeHtmlDoc(doc, htmlContent);
+  }
 
   const batches = buildBatches(items);
-  logger.info(`${relPath}: estratti ${items.length} testi -> ${batches.length} micro-batch.`);
+  logger.info(`${relPath}: trovati ${items.length} testi (titoli, paragrafi, pulsanti, descrizioni). Li traduco in ${batches.length} ${batches.length === 1 ? 'gruppo' : 'gruppi'}.`);
 
   const systemPrompt = htmlSystemPrompt(targetLang);
 
@@ -128,17 +131,18 @@ export async function translateHtml(htmlContent, relPath, ctx) {
   };
 
   for (let i = 0; i < batches.length; i++) {
-    logger.dim(`  ${relPath} — Batch ${i + 1}/${batches.length}...`);
+    logger.dim(`  Gruppo ${i + 1} di ${batches.length} inviato a Groq...`);
+    logger.status?.(`Traduco ${relPath} · gruppo ${i + 1} di ${batches.length}`);
     onSubProgress(i + 1, batches.length);
 
     let missing = await translateIds(batches[i]);
 
     if (missing.length > 0) {
-      logger.warn(`  ${relPath} — Batch ${i + 1}: ${missing.length} testi non restituiti dal modello, riprovo...`);
+      logger.warn(`  Gruppo ${i + 1}: il modello non ha restituito ${missing.length} ${missing.length === 1 ? 'testo' : 'testi'}. Li richiedo di nuovo.`);
       missing = await translateIds(missing);
       if (missing.length > 0) {
         const preview = missing.slice(0, 8).join(', ') + (missing.length > 8 ? '…' : '');
-        logger.warn(`  ${relPath} — Batch ${i + 1}: ${missing.length} testi lasciati in lingua originale (id ${preview}).`);
+        logger.warn(`  Gruppo ${i + 1}: ${missing.length} ${missing.length === 1 ? 'testo è rimasto' : 'testi sono rimasti'} nella lingua originale anche al secondo tentativo (numeri ${preview}). Il resto della pagina è tradotto.`);
       }
     }
   }

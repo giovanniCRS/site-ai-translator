@@ -8,11 +8,16 @@
 
 /* ---------- Topbar con stepper ---------- */
 .topbar {
+  position: relative;
+  z-index: 5;
   flex-shrink: 0;
   height: var(--topbar-h);
   padding: 0 var(--s-5);
   border-bottom: 1px solid var(--line);
-  background: var(--bg);
+  /* Barra traslucida come nelle app Apple */
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
 }
 
 .topbar-inner {
@@ -41,29 +46,22 @@
   display: none;
 }
 
+/* Con il nome nascosto per far posto, resta solo il cerchio */
 .topbar-brand {
   align-items: center;
-  gap: var(--s-2);
+}
+
+.topbar-brand .logo {
+  padding: 3px 14px 3px 3px;
+}
+
+.topbar-brand .logo-dot {
+  width: 26px;
+  height: 26px;
+}
+
+.topbar-brand .logo-name {
   font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
-  color: var(--ink);
-}
-
-.topbar-brand {
-  user-select: none;
-  cursor: default;
-}
-
-.topbar-brand .brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-}
-
-.topbar-brand .brand-mark svg {
-  width: 18px;
-  height: 18px;
 }
 
 .stepper {
@@ -78,7 +76,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: 5px 12px 5px 5px;
+  padding: 5px 14px 5px 5px;
   border: 1px solid transparent;
   border-radius: var(--r-pill);
   font-size: 12.5px;
@@ -103,24 +101,24 @@
 }
 
 .step-item.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
   color: var(--ink);
   font-weight: 600;
 }
 
 .step-item.active .step-badge {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--primary);
+  color: var(--primary-ink);
 }
 
 .step-item.done {
-  color: var(--ok);
+  color: var(--ink-2);
 }
 
 .step-item.done .step-badge {
-  background: var(--ok);
-  color: var(--ok-ink);
+  background: var(--ink);
+  color: var(--bg);
   font-size: 0;
 }
 
@@ -148,7 +146,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--s-6) var(--s-5);
-  background: radial-gradient(900px 420px at 50% -120px, var(--accent-soft), transparent 70%);
 }
 
 
@@ -164,14 +161,15 @@
   text-align: center;
   background: var(--surface);
   border: 1.5px dashed var(--line-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   cursor: pointer;
   transition: border-color var(--t-med), background var(--t-med);
 }
 
 .dropzone:hover {
   border-color: var(--accent-line);
-  background: var(--surface-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .dropzone.dragover {
@@ -186,9 +184,9 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  border-radius: var(--r-lg);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
+  border-radius: var(--r-md);
+  background: var(--tint-blue);
+  border: none;
   color: var(--accent);
 }
 
@@ -264,7 +262,8 @@
   padding: var(--s-4) var(--s-5);
   text-align: left;
   border-style: solid;
-  border-color: var(--line);
+  border-color: transparent;
+  box-shadow: var(--shadow-card);
 }
 
 .dropzone.has-project .dz-text {
@@ -275,9 +274,8 @@
   width: 44px;
   height: 44px;
   border-radius: var(--r-md);
-  background: var(--ok-soft);
-  border-color: var(--ok-line);
-  color: var(--ok);
+  background: var(--surface-3);
+  color: var(--ink-2);
 }
 
 .dropzone.has-project .picker-row {
@@ -293,7 +291,8 @@
   padding: var(--s-5);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card);
 }
 
 .timer-row {
@@ -311,8 +310,7 @@
 }
 
 .timer-value {
-  font-family: var(--font-mono);
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.3px;
@@ -329,7 +327,7 @@
 }
 
 .timer-row.done .timer-value {
-  color: var(--ok);
+  color: var(--ink);
 }
 
 .actions-row {

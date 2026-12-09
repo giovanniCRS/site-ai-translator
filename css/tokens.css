@@ -1,8 +1,8 @@
-/* Design tokens — tema scuro (default) e chiaro.
-   Palette soft: superfici ardesia, accento lavanda, semantici pastello desaturati. */
+/* Design tokens — stile Apple: chiaro (default, «Alluminio») e scuro («Titanio»).
+   Bianchi e neri netti, grigi alluminio per le superfici, pastello solo come accento. */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Spaziatura (griglia a 4/8px) */
   --s-1: 4px;
@@ -13,17 +13,18 @@
   --s-6: 32px;
 
   /* Raggi */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-xl: 28px;
   --r-pill: 999px;
 
   /* Tipografia */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, monospace;
 
   /* Movimento */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
   --t-fast: 150ms;
   --t-med: 240ms;
   --t-sidebar: 460ms;
@@ -35,106 +36,157 @@
   --side-w: clamp(236px, min(22vw, calc((100dvh - 320px) / 2)), 320px);
   --content-max: 840px;
   --app-max: 1560px;
-  --topbar-h: 60px;
+  --topbar-h: 64px;
 
-  /* Superfici */
-  --outer: #101217;
-  --bg: #14161c;
-  --sidebar-bg: #181b22;
-  --surface: #1d2029;
-  --surface-2: #232733;
-  --surface-3: #2c3140;
-  --input-bg: #15171d;
-  --track: #2a2f3c;
+  /* Superfici — alluminio */
+  --outer: #e8e8ed;
+  --bg: #f5f5f7;
+  --sidebar-bg: #fbfbfd;
+  --surface: #ffffff;
+  --surface-2: #f5f5f7;
+  --surface-3: #e8e8ed;
+  --input-bg: #ffffff;
+  --track: #e5e5ea;
 
-  /* Testo */
-  --ink: #e7e8ee;
-  --ink-2: #a8adbd;
-  --ink-3: #7d8394;
+  /* Testo — nero grafite */
+  --ink: #1d1d1f;
+  --ink-2: #48484c;
+  --ink-3: #6e6e73;
+  --ink-soft: #86868b; /* secondario Apple: solo per testi grandi */
 
   /* Bordi */
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.13);
+  --line: rgba(0, 0, 0, 0.07);
+  --line-strong: rgba(0, 0, 0, 0.14);
 
-  /* Accento lavanda */
-  --accent: #a99bef;
-  --accent-hover: #bbb0f5;
-  --accent-ink: #17142a;
-  --accent-soft: rgba(169, 155, 239, 0.13);
-  --accent-line: rgba(169, 155, 239, 0.38);
+  /* Azione principale: blu Apple pieno (bottoni a pillola) */
+  --primary: #0071e3;
+  --primary-hover: #0077ed;
+  --primary-ink: #ffffff;
+
+  /* Accento: azzurro Apple, usato per selezione, focus e link */
+  --accent: #0071e3;
+  --accent-hover: #0062c4;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(0, 113, 227, 0.09);
+  --accent-line: rgba(0, 113, 227, 0.4);
+
+  /* Pastello (riquadri icona, etichette, marchio) */
+  --tint-blue: #dcebff;
+  --tint-ink: #1d1d1f;
+
+  /* Titanio: sfumature metalliche per dettagli e marchio */
+  --titanium-1: #f3f1ed;
+  --titanium-2: #d9d5cd;
+  --titanium-3: #a9a59c;
 
   /* Semantici */
-  --ok: #86c9ae;
-  --ok-ink: #0f2219;
-  --ok-soft: rgba(134, 201, 174, 0.12);
-  --ok-line: rgba(134, 201, 174, 0.32);
+  /* Una sola palette: neutri + azzurro. Il rosso compare solo per gli errori. */
+  --ok: #0071e3;
+  --ok-ink: #ffffff;
+  --ok-soft: rgba(0, 113, 227, 0.09);
+  --ok-line: rgba(0, 113, 227, 0.32);
 
-  --warn: #e2b97a;
-  --warn-soft: rgba(226, 185, 122, 0.12);
-  --warn-line: rgba(226, 185, 122, 0.32);
+  --warn: #48484c;
+  --warn-soft: rgba(0, 0, 0, 0.05);
+  --warn-line: rgba(0, 0, 0, 0.18);
 
-  --danger: #e39494;
-  --danger-soft: rgba(227, 148, 148, 0.12);
-  --danger-line: rgba(227, 148, 148, 0.32);
+  --danger: #c4312b;
+  --danger-soft: rgba(196, 49, 43, 0.09);
+  --danger-line: rgba(196, 49, 43, 0.3);
 
-  /* Terminale (resta scuro in entrambi i temi) */
-  --term-bg: #0f1116;
-  --term-bar: #161920;
-  --term-line: rgba(255, 255, 255, 0.06);
-  --term-ink: #d6dae4;
-  --term-dim: #7b8294;
-  --term-time: #586072;
-  --term-node: #b4a8f3;
-  --term-ok: #8fd1b6;
-  --term-warn: #e6c183;
-  --term-err: #eba0a0;
+  /* Terminale: bianco traslucido nel tema chiaro */
+  --term-bg: #fbfbfd;
+  --term-bar: #f5f5f7;
+  --term-line: rgba(0, 0, 0, 0.06);
+  --term-ink: #1d1d1f;
+  --term-dim: #6e6e73;
+  --term-time: #8e8e93;
+  --term-node: #1d1d1f;
+  --term-ok: #0071e3;
+  --term-warn: #48484c;
+  --term-err: #c4312b;
+  --term-chip: rgba(0, 0, 0, 0.05);
+  --term-chip-line: rgba(0, 0, 0, 0.08);
+  --term-chip-ink: #48484c;
+  --term-chip-on: rgba(0, 0, 0, 0.1);
+  --term-chip-on-ink: #1d1d1f;
+  --term-err-bg: rgba(196, 49, 43, 0.1);
 
   /* Overlay e profondità */
-  --overlay: rgba(8, 9, 13, 0.62);
-  --shadow-pop: 0 24px 60px -12px rgba(0, 0, 0, 0.55);
+  --overlay: rgba(29, 29, 31, 0.32);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px -8px rgba(0, 0, 0, 0.1);
+  --shadow-pop: 0 28px 70px -18px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-[data-theme='light'] {
-  color-scheme: light;
+/* Tema scuro «Titanio» */
+[data-theme='dark'] {
+  color-scheme: dark;
 
-  --outer: #e7e4f0;
-  --bg: #f4f2fa;
-  --sidebar-bg: #eeebf6;
-  --surface: #ffffff;
-  --surface-2: #f7f5fc;
-  --surface-3: #ebe7f6;
-  --input-bg: #faf9fd;
-  --track: #e3dff0;
+  --outer: #000000;
+  --bg: #000000;
+  --sidebar-bg: #0c0c0d;
+  --surface: #161617;
+  --surface-2: #1d1d1f;
+  --surface-3: #2c2c2e;
+  --input-bg: #0c0c0d;
+  --track: #333338;
 
-  --ink: #1f1c2e;
-  --ink-2: #575372;
-  --ink-3: #77738f;
+  --ink: #f5f5f7;
+  --ink-2: #c7c7cc;
+  --ink-3: #98989f;
+  --ink-soft: #86868b;
 
-  --line: rgba(31, 28, 46, 0.09);
-  --line-strong: rgba(31, 28, 46, 0.17);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
 
-  --accent: #6f5ed3;
-  --accent-hover: #6050c6;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(111, 94, 211, 0.1);
-  --accent-line: rgba(111, 94, 211, 0.38);
+  --primary: #0071e3;
+  --primary-hover: #147ce5;
+  --primary-ink: #ffffff;
 
-  --ok: #2b8363;
-  --ok-ink: #ffffff;
-  --ok-soft: rgba(43, 131, 99, 0.1);
-  --ok-line: rgba(43, 131, 99, 0.3);
+  --accent: #2997ff;
+  --accent-hover: #5cb0ff;
+  --accent-ink: #001a33;
+  --accent-soft: rgba(41, 151, 255, 0.14);
+  --accent-line: rgba(41, 151, 255, 0.45);
 
-  --warn: #956008;
-  --warn-soft: rgba(149, 96, 8, 0.1);
-  --warn-line: rgba(149, 96, 8, 0.3);
+  --tint-blue: #1f3350;
+  --tint-ink: #f5f5f7;
 
-  --danger: #b44343;
-  --danger-soft: rgba(180, 67, 67, 0.09);
-  --danger-line: rgba(180, 67, 67, 0.3);
+  --titanium-1: #4a4844;
+  --titanium-2: #36342f;
+  --titanium-3: #8d8a82;
 
-  --term-bg: #1b1c28;
-  --term-bar: #232433;
+  --ok: #2997ff;
+  --ok-ink: #001a33;
+  --ok-soft: rgba(41, 151, 255, 0.14);
+  --ok-line: rgba(41, 151, 255, 0.4);
 
-  --overlay: rgba(40, 34, 70, 0.45);
-  --shadow-pop: 0 24px 60px -16px rgba(60, 50, 110, 0.3);
+  --warn: #c7c7cc;
+  --warn-soft: rgba(255, 255, 255, 0.07);
+  --warn-line: rgba(255, 255, 255, 0.2);
+
+  --danger: #ff6961;
+  --danger-soft: rgba(255, 105, 97, 0.13);
+  --danger-line: rgba(255, 105, 97, 0.35);
+
+  --term-bg: #0e0e10;
+  --term-bar: #17171a;
+  --term-line: rgba(255, 255, 255, 0.06);
+  --term-ink: #e5e5ea;
+  --term-dim: #8e8e93;
+  --term-time: #636366;
+  --term-node: #f5f5f7;
+  --term-ok: #2997ff;
+  --term-warn: #c7c7cc;
+  --term-err: #ff8a82;
+  --term-chip: rgba(255, 255, 255, 0.06);
+  --term-chip-line: rgba(255, 255, 255, 0.08);
+  --term-chip-ink: #aeaeb2;
+  --term-chip-on: rgba(255, 255, 255, 0.14);
+  --term-chip-on-ink: #ffffff;
+  --term-err-bg: rgba(255, 105, 97, 0.18);
+
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -10px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 28px 70px -18px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
 }

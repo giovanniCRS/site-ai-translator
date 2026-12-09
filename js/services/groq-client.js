@@ -33,6 +33,8 @@ function isReasoningModel(model) {
  * @param {{ logger: { warn: (msg: string) => void } }} deps
  */
 export function createGroqClient({ logger }) {
+  let lastLongWaitHint = 0;
+
   async function chat(messages, { apiKey, model, retries = MAX_RETRIES, signal }) {
     const body = { model, messages, temperature: 0.1 };
 
@@ -55,8 +57,27 @@ export function createGroqClient({ logger }) {
       if (res.status === 429 && attempt < retries) {
         const errText = await res.text();
         const waitSec = extractRetrySeconds(res, errText, attempt);
-        logger.warn(`Rate limit (429) raggiunto. Attendo esattamente ${waitSec}s (tentativo ${attempt}/${retries})...`);
-        await sleep(waitSec * 1000, signal);
+        const title = 'In pausa: Groq ha raggiunto il limite di utilizzo del tuo account';
+        const detail = attempt > 1 ? `(tentativo ${attempt} di ${retries})` : '';
+        let end = null;
+        if (typeof logger.wait === 'function') end = logger.wait({ seconds: waitSec, title, short: 'In pausa per il limite di Groq', detail });
+        else logger.warn(`${title}. Riprendo tra ${waitSec}s ${detail}`.trim());
+
+        // Un'attesa di minuti di solito non è il limite al minuto ma quello giornaliero di token del modello
+        if (waitSec >= 90 && Date.now() - lastLongWaitHint > 30 * 60 * 1000) {
+          lastLongWaitHint = Date.now();
+          logger.info('Non è bloccato: sta aspettando che Groq liberi la quota. Un\'attesa così lunga di solito vuol dire che il modello ha finito i token del giorno sul piano gratuito. Ogni modello ha il suo limite: puoi scegliere un altro modello nelle impostazioni, oppure aspettare.');
+        }
+
+        let outcome = 'Ripreso';
+        try {
+          await sleep(waitSec * 1000, signal);
+        } catch (err) {
+          outcome = 'Attesa interrotta';
+          throw err;
+        } finally {
+          end?.(outcome);
+        }
         continue;
       }
 

@@ -33,9 +33,15 @@ export const STORAGE_KEYS = {
   switcherPosDesktop: 'st_switcher_pos_desktop',
   switcherPosMobile: 'st_switcher_pos_mobile',
   switcherAdapt: 'st_switcher_adapt',
+  switcherLook: 'st_switcher_look',
   previewMode: 'st_preview_mode',
   previewSync: 'st_preview_sync',
   knownProjects: 'st_known_projects',
+  consoleOpen: 'st_console_open',
+  switcherPosMode: 'st_switcher_pos_mode',
+  switcherPrompt: 'st_switcher_prompt',
+  indexSettings: 'st_index_settings',
+  indexUrls: 'st_index_urls',
 };
 
 // Sotto questa larghezza la sidebar diventa un drawer (deve coincidere con css/responsive.css)

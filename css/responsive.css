@@ -43,13 +43,8 @@
     padding: var(--s-5) var(--s-4);
   }
 
-  .console-dock {
-    height: 140px;
-  }
-
-  .console-bar,
-  .console-body {
-    padding-inline: var(--s-4);
+  .console-panel {
+    width: 100vw;
   }
 }
 
@@ -66,8 +61,14 @@
 
 /* Il brand in topbar cede spazio allo stepper quando serve */
 @media (max-width: 760px) {
-  .topbar-brand span {
+  .topbar-brand .logo-name {
     display: none;
+  }
+
+  .topbar-brand .logo {
+    padding: 0;
+    background: none;
+    border: 0;
   }
 }
 
@@ -146,9 +147,3 @@
   }
 }
 
-/* Schermi bassi (telefono in orizzontale): terminale più compatto */
-@media (max-height: 520px) {
-  .console-dock {
-    height: 96px;
-  }
-}

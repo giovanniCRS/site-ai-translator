@@ -47,8 +47,12 @@ export const els = {
   consoleDrawer: byId('consoleDrawer'),
   terminalBody: byId('terminalBody'),
   clearTermBtn: byId('clearTermBtn'),
-  toggleConsoleBtn: byId('toggleConsoleBtn'),
-  resizer: byId('resizer'),
+  consoleBtn: byId('consoleBtn'),
+  consoleDot: byId('consoleDot'),
+  closeConsoleBtn: byId('closeConsoleBtn'),
+  openConsoleBtn: byId('openConsoleBtn'),
+  liveStatus: byId('liveStatus'),
+  liveStatusText: byId('liveStatusText'),
   errBadge: byId('errBadge'),
 
   // Lingua

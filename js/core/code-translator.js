@@ -29,13 +29,14 @@ export async function translateCode(codeContent, ext, relPath, ctx) {
   const { client, apiKey, model, targetLang, logger, onSubProgress } = ctx;
 
   const chunks = splitIntoChunks(codeContent);
-  logger.info(`${relPath}: diviso in ${chunks.length} blocchi sicuri.`);
+  logger.info(`${relPath}: codice diviso in ${chunks.length} ${chunks.length === 1 ? 'blocco' : 'blocchi'}. Traduco solo le stringhe che vede il visitatore (messaggi, avvisi), non la logica.`);
 
   const systemPrompt = codeSystemPrompt(ext, targetLang);
   const translated = [];
 
   for (let i = 0; i < chunks.length; i++) {
-    logger.dim(`  ${relPath} — Blocco ${i + 1}/${chunks.length}...`);
+    logger.dim(`  Blocco ${i + 1} di ${chunks.length} inviato a Groq...`);
+    logger.status?.(`Traduco ${relPath} · blocco ${i + 1} di ${chunks.length}`);
     onSubProgress(i + 1, chunks.length);
 
     const result = await client.chat(

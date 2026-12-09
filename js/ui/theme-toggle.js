@@ -12,7 +12,7 @@ export function initThemeToggle(themeBtn) {
     if (themeColorMeta) themeColorMeta.content = getComputedStyle(root).getPropertyValue('--bg').trim();
   }
 
-  apply(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+  apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
 
   themeBtn.addEventListener('click', () => {
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
