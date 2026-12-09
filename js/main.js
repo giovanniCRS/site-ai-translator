@@ -3,7 +3,7 @@
 import { createPreviewSource } from './core/preview-source.js';
 import { summarizeProject } from './core/project-summary.js';
 import { runTranslation } from './core/pipeline.js';
-import { resolvePlacement } from './core/placement.js';
+import { resolvePlacement, logCoverage } from './core/placement.js';
 import { createRunControl } from './core/run-control.js';
 import { createGroqClient } from './services/groq-client.js';
 import { storage } from './services/storage.js';
@@ -123,9 +123,7 @@ output.onTryPlacement(async () => {
     const result = await resolvePlacement({ prompt, entries: loadedEntries, client, apiKey, model: settings.getModel(), logger });
     output.setPlacementResult(result);
     logger.success(`Posizione del selettore scelta. ${result.lines.join(' · ')}${result.note ? ` — ${result.note}` : ''}`);
-    for (const [device, c] of Object.entries(result.coverage)) {
-      if (c.found < c.total) logger.warn(`${device === 'desktop' ? 'Computer' : 'Telefono'}: l'elemento scelto c'è in ${c.found} pagine su ${c.total}. Nelle altre il bottone sta nell'angolo di riserva.`);
-    }
+    for (const [device, c] of Object.entries(result.coverage)) logCoverage(logger, device, c);
   } catch (err) {
     output.setPlacementError(`Non ci sono riuscito: ${err.message}`);
     logger.error(`Posizione del selettore: ${err.message}`);

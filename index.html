@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark light" />
   <meta name="theme-color" content="#f5f5f7" />
-  <link rel="icon" href="favicon.svg?v=20261208i" type="image/svg+xml" />
-  <link rel="icon" href="favicon-32.png?v=20261208i" type="image/png" sizes="32x32" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261208i" />
+  <link rel="icon" href="favicon.svg?v=20261209a" type="image/svg+xml" />
+  <link rel="icon" href="favicon-32.png?v=20261209a" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261209a" />
   <title>SiteTranslator — Studio</title>
 
   <!-- Applica il tema salvato prima del rendering per evitare il flash -->
@@ -22,16 +22,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/tokens.css?v=20261208i" />
-  <link rel="stylesheet" href="css/base.css?v=20261208i" />
-  <link rel="stylesheet" href="css/forms.css?v=20261208i" />
-  <link rel="stylesheet" href="css/sidebar.css?v=20261208i" />
-  <link rel="stylesheet" href="css/workspace.css?v=20261208i" />
-  <link rel="stylesheet" href="css/preview.css?v=20261208i" />
-  <link rel="stylesheet" href="css/console.css?v=20261208i" />
-  <link rel="stylesheet" href="css/dialog.css?v=20261208i" />
-  <link rel="stylesheet" href="css/layout.css?v=20261208i" />
-  <link rel="stylesheet" href="css/responsive.css?v=20261208i" />
+  <link rel="stylesheet" href="css/tokens.css?v=20261209a" />
+  <link rel="stylesheet" href="css/base.css?v=20261209a" />
+  <link rel="stylesheet" href="css/forms.css?v=20261209a" />
+  <link rel="stylesheet" href="css/sidebar.css?v=20261209a" />
+  <link rel="stylesheet" href="css/workspace.css?v=20261209a" />
+  <link rel="stylesheet" href="css/preview.css?v=20261209a" />
+  <link rel="stylesheet" href="css/console.css?v=20261209a" />
+  <link rel="stylesheet" href="css/dialog.css?v=20261209a" />
+  <link rel="stylesheet" href="css/layout.css?v=20261209a" />
+  <link rel="stylesheet" href="css/responsive.css?v=20261209a" />
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
@@ -177,12 +177,12 @@
 
           <div class="field pos-custom" id="posCustom" hidden>
             <label for="placementPrompt">Dove lo vuoi</label>
-            <textarea id="placementPrompt" rows="4" maxlength="600" spellcheck="true" placeholder="Esempio: a sinistra del menu burger, sia su computer che su telefono. Oppure: su computer in alto a destra, su telefono accanto al burger."></textarea>
+            <textarea id="placementPrompt" rows="4" maxlength="600" spellcheck="true" placeholder="Esempio: su computer in alto a destra, su telefono a sinistra del menu burger. Se una pagina non ha il burger, mettilo in un punto libero senza coprire niente."></textarea>
             <div class="pos-try">
               <button type="button" class="btn-subtle" id="placementTry">Prova la posizione</button>
               <span class="spinner small" id="placementSpin" hidden aria-hidden="true"></span>
             </div>
-            <p class="field-note" id="placementNote" aria-live="polite">Il programma guarda la pagina iniziale del sito, a larghezza computer e telefono, e chiede a Groq dove sta quello che descrivi. Costa una piccola richiesta. Se non trova il punto usa un angolo.</p>
+            <p class="field-note" id="placementNote" aria-live="polite">Il programma guarda la pagina iniziale del sito, a larghezza computer e telefono, e chiede a Groq dove sta quello che descrivi. Se in altre pagine manca l'elemento (per esempio il burger), le guarda una per una e sceglie un punto libero. Il bottone non copre mai logo, menu o testo. Costa qualche piccola richiesta.</p>
           </div>
 
           <label class="check-row" for="switcherAdapt">
@@ -519,6 +519,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/main.js?v=20261208i"></script>
+  <script type="module" src="js/main.js?v=20261209a"></script>
 </body>
 </html>

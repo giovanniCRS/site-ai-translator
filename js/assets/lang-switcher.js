@@ -193,8 +193,22 @@
   var narrow = window.matchMedia ? window.matchMedia('(max-width: ' + breakpoint + 'px)') : { matches: false };
   var inlineNow = false;
 
+  // Una pagina può avere una posizione tutta sua (es. "privacy" non ha il menu burger della pagina iniziale)
+  function specFor(device) {
+    if (!placement) return null;
+    var pages = placement.pages;
+    if (pages) {
+      var keys = [inner, inner + '.html', inner.replace(/\/$/, '') + '/index.html', inner === '' ? 'index.html' : null];
+      for (var i = 0; i < keys.length; i++) {
+        var own = keys[i] !== null && Object.prototype.hasOwnProperty.call(pages, keys[i]) ? pages[keys[i]] : null;
+        if (own && own[device]) return own[device];
+      }
+    }
+    return placement[device] || null;
+  }
+
   function cornerFor(device) {
-    var spec = placement && placement[device];
+    var spec = specFor(device);
     var chosen = spec && spec.corner || cfg.positions && cfg.positions[device];
     if (CORNERS.indexOf(chosen) === -1) chosen = CORNERS.indexOf(cfg.position) !== -1 ? cfg.position : null; // vecchie configurazioni
     return chosen || (device === 'mobile' ? 'bottom-right' : 'top-right');
@@ -287,7 +301,7 @@
 
   function applyPosition() {
     var device = narrow.matches ? 'mobile' : 'desktop';
-    var spec = placement && placement[device];
+    var spec = specFor(device);
     var anchor = anchorFor(spec);
     var open = list.hidden ? '' : ' open';
 
@@ -304,9 +318,65 @@
       inlineNow = false;
       if (holder.parentNode !== document.body || document.body.lastChild !== holder) document.body.appendChild(holder);
       holder.style.cssText = '';
-      wrap.className = 'wrap ' + cornerFor(device) + showAs('full') + open;
+      var shown = showAs('full');
+      wrap.className = 'wrap ' + avoidOverlap(cornerFor(device), shown + open) + shown + open;
     }
     placeList();
+  }
+
+  // Un bottone fisso non deve mai coprire qualcosa della pagina (logo, link, testo, un altro bottone).
+  // Si prova l'angolo scelto; se sotto c'è un contenuto si passa agli altri angoli, prima quelli dello stesso lato.
+  var CONTENT = /^(a|button|input|select|textarea|img|svg|video|canvas|label|summary|h[1-6]|p|li|td|th|dt|dd|blockquote|figcaption)$/;
+
+  function hasOwnText(el) {
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) return true;
+    return false;
+  }
+
+  function coversContent(rect) {
+    if (!document.elementsFromPoint) return 0;
+    var seen = [];
+    var cols = 4, rows = 3;
+    for (var cx = 0; cx < cols; cx++) {
+      for (var cy = 0; cy < rows; cy++) {
+        var x = rect.left + rect.width * (cx + 0.5) / cols;
+        var y = rect.top + rect.height * (cy + 0.5) / rows;
+        if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+        var stack = document.elementsFromPoint(x, y);
+        for (var i = 0; i < stack.length; i++) {
+          var el = stack[i];
+          if (el === holder || holder.contains(el) || el === document.documentElement || el === document.body) continue;
+          if (seen.indexOf(el) !== -1) continue;
+          var tag = el.tagName.toLowerCase();
+          var r = el.getBoundingClientRect();
+          if (r.width * r.height > window.innerWidth * window.innerHeight * 0.6) continue; // sfondo o contenitore
+          if (CONTENT.test(tag) || el.getAttribute('role') === 'button' || hasOwnText(el)) seen.push(el);
+        }
+      }
+    }
+    return seen.length;
+  }
+
+  function avoidOverlap(preferred, extra) {
+    extra = extra || '';
+    wrap.className = 'wrap ' + preferred + extra;
+    var rect = trigger.getBoundingClientRect();
+    if (rect.width < 1) return preferred;
+    var best = preferred, bestHits = coversContent(rect);
+    if (bestHits === 0) return preferred;
+
+    var vertical = preferred.indexOf('top') === 0 ? 'top' : 'bottom';
+    var horizontal = preferred.slice(preferred.indexOf('-') + 1);
+    var otherV = vertical === 'top' ? 'bottom' : 'top';
+    var otherH = horizontal === 'left' ? 'right' : 'left';
+    var order = [vertical + '-' + otherH, otherV + '-' + horizontal, otherV + '-' + otherH];
+    for (var i = 0; i < order.length; i++) {
+      wrap.className = 'wrap ' + order[i] + extra;
+      var hits = coversContent(trigger.getBoundingClientRect());
+      if (hits < bestHits) { best = order[i]; bestHits = hits; }
+      if (hits === 0) break;
+    }
+    return best;
   }
 
   // Con il bottone dentro la pagina il menu delle lingue è "fixed": non viene tagliato dai contenitori del sito

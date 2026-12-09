@@ -339,6 +339,7 @@ export function createPreviewSource(entries, { prefix = '/', root: knownRoot = n
     defaultPage,
     hasPage: (path) => pages.includes(path),
     hasFile: (path) => files.has(path),
+    getPageText: (path) => (files.get(path) ? files.get(path).getText() : Promise.resolve('')),
     buildPage,
   };
 }

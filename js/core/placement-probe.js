@@ -105,6 +105,35 @@ function probeMain() {
     return items;
   }
 
+  // Quali contenuti stanno negli angoli dello schermo, dove un bottone fisso (w x h, a "margin" dai bordi) si sovrapporrebbe
+  function corners(w, h, margin) {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var boxes = {
+      'top-left': [margin, margin],
+      'top-right': [vw - margin - w, margin],
+      'bottom-left': [margin, vh - margin - h],
+      'bottom-right': [vw - margin - w, vh - margin - h],
+    };
+    var out = { 'top-left': [], 'top-right': [], 'bottom-left': [], 'bottom-right': [] };
+    var els = document.body ? document.body.querySelectorAll('a,button,input,select,textarea,img,svg,video,h1,h2,h3,h4,p,li,span,label,summary,[role=button]') : [];
+    for (var i = 0; i < els.length && i < 3000; i++) {
+      var el = els[i];
+      var tag = el.tagName.toLowerCase();
+      if (/^(p|li|span|label)$/.test(tag) && !Array.prototype.some.call(el.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); })) continue;
+      if (!isVisible(el)) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width * r.height > vw * vh * 0.5) continue; // uno sfondo, non un contenuto
+      for (var key in boxes) {
+        if (out[key].length >= 3) continue;
+        var bx = boxes[key][0], by = boxes[key][1];
+        if (r.right > bx && r.left < bx + w && r.bottom > by && r.top < by + h) {
+          out[key].push(tag + (labelOf(el) ? ' "' + labelOf(el) + '"' : ''));
+        }
+      }
+    }
+    return out;
+  }
+
   function check(selector) {
     var found = count(selector);
     var el = found > 0 ? document.querySelector(selector) : null;
@@ -119,6 +148,8 @@ function probeMain() {
       if (m.type === 'collect') {
         reply.width = window.innerWidth;
         reply.items = collect();
+      } else if (m.type === 'corners') {
+        reply.occupied = corners(Number(m.w) || 120, Number(m.h) || 44, Number(m.margin) || 16);
       } else if (m.type === 'check') {
         reply.result = check(String(m.selector));
       }
@@ -141,7 +172,7 @@ function withProbeScript(html) {
 
 /**
  * Apre la pagina (HTML già pronto, con asset incorporati) alla larghezza indicata.
- * @returns {Promise<{ items: Array, check: (selector: string) => Promise<{count: number, visible: boolean}>, close: () => void }>}
+ * @returns {Promise<{ items: Array, occupied: object|null, check: (selector: string) => Promise<{count: number, visible: boolean}>, close: () => void }>}
  */
 export async function openProbe(html, width) {
   const frame = document.createElement('iframe');
@@ -149,7 +180,7 @@ export async function openProbe(html, width) {
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
   Object.assign(frame.style, {
-    position: 'fixed', left: '-12000px', top: '0', width: `${width}px`, height: '900px',
+    position: 'fixed', left: '-12000px', top: '0', width: `${width}px`, height: width <= 500 ? '844px' : '800px',
     border: '0', opacity: '0', pointerEvents: 'none',
   });
 
@@ -187,8 +218,11 @@ export async function openProbe(html, width) {
     });
 
     const { items } = await ask('collect');
+    let occupied = null;
+    try { occupied = (await ask('corners', { w: 120, h: 44, margin: 16 })).occupied; } catch { /* senza questa informazione si sceglie lo stesso */ }
     return {
       items,
+      occupied,
       check: async (selector) => (await ask('check', { selector })).result,
       close,
     };
